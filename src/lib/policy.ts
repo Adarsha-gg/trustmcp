@@ -1,0 +1,112 @@
+import { TOOLS } from "./tools";
+
+/**
+ * Policy-as-code — the single, hot-reloadable source of truth for the rules the
+ * gateway enforces. Trust thresholds, prices, approval requirements, and the
+ * guardrail caps all live here so an operator can tune the gateway from the
+ * console (or a checked-in `trustmcp.policy` document) without a redeploy.
+ *
+ * The gateway, guardrails, and approval layers read their effective values from
+ * here. Edits apply on the next call — no restart. In-memory on a globalThis
+ * singleton, seeded from the tool catalog + sane defaults.
+ */
+
+export interface ToolPolicy {
+  minScore: number;
+  basePrice: number;
+  /** true = always human-review, false = never, null = derive (RED or ≥ threshold). */
+  requiresApproval: boolean | null;
+}
+
+export interface GuardrailPolicy {
+  budgetUsd: number;
+  velocityUsd: number;
+  burstMax: number;
+  quarantineMinutes: number;
+}
+
+export interface PolicyDoc {
+  tools: Record<string, ToolPolicy>;
+  guardrails: GuardrailPolicy;
+  approvalThresholdUsd: number;
+}
+
+function defaults(): PolicyDoc {
+  const tools: Record<string, ToolPolicy> = {};
+  for (const t of TOOLS) {
+    tools[t.name] = { minScore: t.minScore, basePrice: t.basePrice, requiresApproval: null };
+  }
+  return {
+    tools,
+    guardrails: { budgetUsd: 1.0, velocityUsd: 0.4, burstMax: 4, quarantineMinutes: 5 },
+    approvalThresholdUsd: 10,
+  };
+}
+
+const g = globalThis as unknown as { __trustmcpPolicy?: PolicyDoc };
+function doc(): PolicyDoc {
+  if (!g.__trustmcpPolicy) g.__trustmcpPolicy = defaults();
+  return g.__trustmcpPolicy;
+}
+
+export function getPolicy(): PolicyDoc {
+  return doc();
+}
+
+export function getToolPolicy(name: string): ToolPolicy {
+  const d = doc();
+  const t = TOOLS.find((x) => x.name === name);
+  return d.tools[name] ?? { minScore: t?.minScore ?? 65, basePrice: t?.basePrice ?? 0, requiresApproval: null };
+}
+
+export function getGuardrailPolicy(): GuardrailPolicy {
+  return doc().guardrails;
+}
+
+export function getApprovalThreshold(): number {
+  return doc().approvalThresholdUsd;
+}
+
+/** Clamp helpers keep operator edits inside sane ranges. */
+function clamp(n: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+export interface PolicyPatch {
+  tools?: Record<string, Partial<ToolPolicy>>;
+  guardrails?: Partial<GuardrailPolicy>;
+  approvalThresholdUsd?: number;
+}
+
+/** Merge a partial patch into the live policy. Returns the new document. */
+export function updatePolicy(patch: PolicyPatch): PolicyDoc {
+  const d = doc();
+  if (patch.tools) {
+    for (const [name, tp] of Object.entries(patch.tools)) {
+      const cur = d.tools[name] ?? { minScore: 65, basePrice: 0, requiresApproval: null };
+      d.tools[name] = {
+        minScore: tp.minScore !== undefined ? clamp(Math.round(tp.minScore), 0, 100) : cur.minScore,
+        basePrice: tp.basePrice !== undefined ? clamp(tp.basePrice, 0, 100) : cur.basePrice,
+        requiresApproval: tp.requiresApproval !== undefined ? tp.requiresApproval : cur.requiresApproval,
+      };
+    }
+  }
+  if (patch.guardrails) {
+    const gp = d.guardrails;
+    d.guardrails = {
+      budgetUsd: patch.guardrails.budgetUsd !== undefined ? clamp(patch.guardrails.budgetUsd, 0.01, 1000) : gp.budgetUsd,
+      velocityUsd: patch.guardrails.velocityUsd !== undefined ? clamp(patch.guardrails.velocityUsd, 0.01, 1000) : gp.velocityUsd,
+      burstMax: patch.guardrails.burstMax !== undefined ? clamp(Math.round(patch.guardrails.burstMax), 1, 100) : gp.burstMax,
+      quarantineMinutes: patch.guardrails.quarantineMinutes !== undefined ? clamp(patch.guardrails.quarantineMinutes, 1, 120) : gp.quarantineMinutes,
+    };
+  }
+  if (patch.approvalThresholdUsd !== undefined) {
+    d.approvalThresholdUsd = clamp(patch.approvalThresholdUsd, 0, 100000);
+  }
+  return d;
+}
+
+export function resetPolicy(): PolicyDoc {
+  g.__trustmcpPolicy = defaults();
+  return g.__trustmcpPolicy;
+}

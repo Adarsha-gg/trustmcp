@@ -1,8 +1,10 @@
+import { needsApproval, requireApproval } from "./approvals";
 import { recordDecision } from "./events";
 import { checkGuardrails, recordSpend } from "./guardrails";
 import { getIncident } from "./config";
 import { isReadOnlyAllowed } from "./incident";
 import { isOperatorEnabled, operatorGate } from "./operator";
+import { getToolPolicy } from "./policy";
 import { dynamicPrice, TOOLS_BY_NAME } from "./tools";
 import { evaluateAgent } from "./trust";
 import type { Decision, TrustResult } from "./types";
@@ -22,6 +24,8 @@ export interface GateOutcome {
   paymentRequired?: X402Requirements;
   /** Present when a payment settled — receipt for the x-payment-response header. */
   settlement?: { amount: number; txHash: string };
+  /** Present when a high-stakes call is paused awaiting human approval (HTTP 202). */
+  approvalRequired?: { id: string; reason: string };
 }
 
 let counter = 0;
@@ -90,12 +94,16 @@ export async function handleToolCall(
     return { decision, error: { code: 503, message: "Gateway fail-closed" } };
   }
 
+  // Effective rules come from policy-as-code (hot-editable), falling back to the
+  // tool's declared defaults.
+  const pol = getToolPolicy(toolName);
+
   let trust: TrustResult;
   if (isOperatorEnabled()) {
     // Real Valiron operator gate — also logs billable usage to the dashboard.
     const og = await operatorGate(agentId, {
-      pricePerCall: tool.basePrice,
-      minTrustScore: tool.minScore,
+      pricePerCall: pol.basePrice,
+      minTrustScore: pol.minScore,
       tool: toolName,
     });
     trust = {
@@ -110,9 +118,9 @@ export async function handleToolCall(
       pending: og.pending,
     };
   } else {
-    trust = await evaluateAgent(agentId, { minScore: tool.minScore });
+    trust = await evaluateAgent(agentId, { minScore: pol.minScore });
   }
-  const price = dynamicPrice(tool.basePrice, trust.tier);
+  const price = dynamicPrice(pol.basePrice, trust.tier);
 
   const base: Omit<Decision, "allow" | "blockedBy"> = {
     id: decisionId(),
@@ -150,13 +158,13 @@ export async function handleToolCall(
     return { decision, error: { code: 403, message: "Read-only incident mode" } };
   }
 
-  if (trust.score < tool.minScore) {
+  if (trust.score < pol.minScore) {
     const decision: Decision = {
       ...base,
       allow: false,
       blockedBy: "tool-policy",
       reasons: [
-        `Tool "${toolName}" requires score ≥ ${tool.minScore}; agent has ${trust.score} (${trust.tier})`,
+        `Tool "${toolName}" requires score ≥ ${pol.minScore}; agent has ${trust.score} (${trust.tier})`,
       ],
     };
     recordDecision(decision);
@@ -164,7 +172,7 @@ export async function handleToolCall(
       decision,
       error: {
         code: 403,
-        message: `Insufficient trust: need ${tool.minScore}, have ${trust.score} (${trust.tier})`,
+        message: `Insufficient trust: need ${pol.minScore}, have ${trust.score} (${trust.tier})`,
       },
     };
   }
@@ -184,6 +192,37 @@ export async function handleToolCall(
       decision,
       error: { code: 403, message: `Guardrail blocked: ${guard.message}` },
     };
+  }
+
+  // Human-in-the-loop: high-stakes calls pause for sign-off even when fully
+  // trusted. First sight -> 202 pending; on retry the operator's verdict applies.
+  if (needsApproval(tool, args)) {
+    const check = requireApproval(agentId, tool, args);
+    if (check.outcome === "wait") {
+      const decision: Decision = {
+        ...base,
+        allow: false,
+        blockedBy: "approval-required",
+        reasons: [`Awaiting human approval — ${check.request.reason} (id ${check.request.id})`],
+      };
+      recordDecision(decision);
+      return {
+        decision,
+        error: { code: 202, message: `Awaiting human approval (id ${check.request.id})` },
+        approvalRequired: { id: check.request.id, reason: check.request.reason },
+      };
+    }
+    if (check.outcome === "deny") {
+      const decision: Decision = {
+        ...base,
+        allow: false,
+        blockedBy: "approval-denied",
+        reasons: [`Human approval denied — ${check.request.reason}`],
+      };
+      recordDecision(decision);
+      return { decision, error: { code: 403, message: "Approval denied by operator" } };
+    }
+    // outcome === "execute" -> approved; fall through to payment + run.
   }
 
   // x402: paid tools require settled payment before execution. Price is already
