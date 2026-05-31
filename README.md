@@ -139,6 +139,9 @@ malicious or unproven agents.
 - **Spend analytics & alerts.** Operators can query `GET /api/analytics` or the
   `spend_analytics` operator MCP tool for settled revenue, quoted spend, top
   agents/tools, monthly run-rate projections, and high-block-rate alerts.
+- **Anomaly scoring.** `GET /api/anomalies` and operator MCP `anomaly_report`
+  score per-agent behavior drift from recent decisions: tool-mix changes,
+  block-rate spikes, and tool-entropy jumps.
 - **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
   TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
   with a recommended trust delta (injection caught → penalize, paid call honored

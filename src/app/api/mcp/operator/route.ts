@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
+import { anomalyReport } from "@/lib/anomaly";
 import { spendAnalytics } from "@/lib/analytics";
 import { buildAuditExport } from "@/lib/audit";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
@@ -199,6 +200,12 @@ const TOOLS: OpTool[] = [
     description: "Revenue, quoted spend, top agents/tools, monthly projections, and alert flags from recent decisions.",
     inputSchema: obj({ limit: num }),
     run: (a) => spendAnalytics(typeof a.limit === "number" ? a.limit : 200),
+  },
+  {
+    name: "anomaly_report",
+    description: "Detect per-agent behavior drift from recent decisions: tool-mix drift, block-rate spikes, and entropy jumps.",
+    inputSchema: obj({ limit: num }),
+    run: (a) => anomalyReport(typeof a.limit === "number" ? a.limit : 200),
   },
   {
     name: "shield_status",
