@@ -80,6 +80,7 @@ export interface Decision {
     | "guardrail"
     | "approval-required"
     | "approval-denied"
+    | "tool-poisoning"
     | "payment-required"
     | "kill-switch"
     | "read-only";

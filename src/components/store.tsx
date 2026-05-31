@@ -71,6 +71,13 @@ export type McpUpstream = {
   tools: { name: string; description: string }[];
 };
 export type McpUpstreamsSnapshot = { upstreams: McpUpstream[] };
+
+export type PoisonHit = { kind: string; label: string; snippet: string };
+export type PoisonEvent = { id: string; ts: number; channel: "response" | "description"; source: string; agentId?: string; hits: PoisonHit[] };
+export type ShieldSnapshot = {
+  scannedResponses: number; scannedDescriptions: number; blocked: number;
+  quarantinedTools: string[]; events: PoisonEvent[];
+};
 export type NewMcpUpstream = { id: string; name: string; url: string; minScore: number; risk: string };
 
 export type Verdict = "BOOST" | "PENALIZE" | "WATCH" | "NEUTRAL";
@@ -116,6 +123,7 @@ export interface GatewayStore {
   approvals: ApprovalsSnapshot | null;
   policy: PolicyState | null;
   mcpUpstreams: McpUpstreamsSnapshot | null;
+  shield: ShieldSnapshot | null;
   attackBusy: boolean;
   lastAttack: { total: number; allowed: number; blocked: number } | null;
   setStreaming: (b: boolean) => void;
@@ -136,6 +144,8 @@ export interface GatewayStore {
   registerMcpUpstream: (input: NewMcpUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeMcpUpstream: (id: string) => Promise<void>;
   callProxiedTool: (agentId: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
+  refreshShield: () => Promise<void>;
+  resetShield: () => Promise<void>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -180,6 +190,7 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   const [approvals, setApprovals] = useState<ApprovalsSnapshot | null>(null);
   const [policy, setPolicy] = useState<PolicyState | null>(null);
   const [mcpUpstreams, setMcpUpstreams] = useState<McpUpstreamsSnapshot | null>(null);
+  const [shield, setShield] = useState<ShieldSnapshot | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastAttack, setLastAttack] = useState<{ total: number; allowed: number; blocked: number } | null>(null);
 
@@ -303,6 +314,24 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshShield = useCallback(async () => {
+    try {
+      const r = await fetch("/api/shield");
+      if (r.ok) setShield(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resetShield = useCallback(async () => {
+    try {
+      const r = await fetch("/api/shield", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
+      if (r.ok) setShield(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   // Fire a proxied downstream-MCP tool through TrustMCP's own /api/mcp endpoint,
   // exercising the full gate -> guardrails -> forward path.
   const callProxiedTool = useCallback(async (agentId: string, tool: string, args: Record<string, unknown>) => {
@@ -350,7 +379,8 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     refreshApprovals();
     refreshPolicy();
     refreshMcpUpstreams();
-  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams]);
+    refreshShield();
+  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams, refreshShield]);
 
   const setMode = useCallback(async (m: Mode) => {
     setModeState(m);
@@ -480,11 +510,12 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const store: GatewayStore = {
     decisions, stats, upstreams, tools, agents, mode, chain, operator, incident,
-    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, attackBusy, lastAttack,
+    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, shield, attackBusy, lastAttack,
     setStreaming, setMode, setIncident, gate, inspect, refreshGuardrails, resetGuardrails,
     refreshReputation, commitWriteback, refreshApprovals, resolveApproval,
     refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
     refreshMcpUpstreams, registerMcpUpstream, removeMcpUpstream, callProxiedTool,
+    refreshShield, resetShield,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

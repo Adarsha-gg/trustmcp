@@ -5,6 +5,7 @@ import { getIncident } from "./config";
 import { isReadOnlyAllowed } from "./incident";
 import { isOperatorEnabled, operatorGate } from "./operator";
 import { getToolPolicy } from "./policy";
+import { shieldResponse } from "./poisoning";
 import { dynamicPrice, TOOLS_BY_NAME } from "./tools";
 import { evaluateAgent } from "./trust";
 import type { Decision, ToolDef, TrustResult } from "./types";
@@ -250,6 +251,8 @@ export async function handleToolCall(
 
     const result = await tool.run(args);
     recordSpend(agentId, price);
+    const poison = poisonGuard(base, agentId, toolName, result);
+    if (poison) return poison;
     const decision: Decision = {
       ...base,
       allow: true,
@@ -268,7 +271,37 @@ export async function handleToolCall(
   // Free tool — no payment needed.
   const result = await tool.run(args);
   recordSpend(agentId, price);
+  const poison = poisonGuard(base, agentId, toolName, result);
+  if (poison) return poison;
   const decision: Decision = { ...base, allow: true };
   recordDecision(decision);
   return { decision, result };
+}
+
+/**
+ * Tool Poisoning Shield (runtime channel): scan a tool's response before it
+ * reaches the agent. If hidden instructions / exfiltration / invisible-unicode
+ * payloads are found, withhold the poisoned result and return a block instead.
+ * Returns null when the response is clean.
+ */
+function poisonGuard(
+  base: Omit<Decision, "allow" | "blockedBy">,
+  agentId: string,
+  toolName: string,
+  result: unknown,
+): GateOutcome | null {
+  const hits = shieldResponse(toolName, agentId, result);
+  if (hits.length === 0) return null;
+  const labels = hits.map((h) => h.label).join(", ");
+  const decision: Decision = {
+    ...base,
+    allow: false,
+    blockedBy: "tool-poisoning",
+    reasons: [`Tool-poisoning shield: poisoned response withheld (${labels})`],
+  };
+  recordDecision(decision);
+  return {
+    decision,
+    error: { code: 502, message: `Poisoned tool response blocked (${labels})` },
+  };
 }

@@ -42,6 +42,7 @@ export function Header() {
           <a className="btn btn-ghost btn-sm hide-sm" href="#guardrails">Guardrails</a>
           <a className="btn btn-ghost btn-sm hide-sm" href="#approvals">Approvals</a>
           <a className="btn btn-ghost btn-sm hide-sm" href="#reputation">Write-back</a>
+          <a className="btn btn-ghost btn-sm hide-md" href="#shield">Poison Shield</a>
           <a className="btn btn-ghost btn-sm hide-md" href="#byo">BYO API</a>
           <a className="btn btn-primary btn-sm" href={DEPLOY_URL} target="_blank" rel="noreferrer">Deploy gateway</a>
         </div>

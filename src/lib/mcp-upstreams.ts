@@ -1,4 +1,5 @@
 import { callDownstreamTool, listDownstreamTools, type DownstreamTool } from "./mcp-client";
+import { isToolQuarantined, shieldDescription } from "./poisoning";
 import type { RiskLevel, ToolDef } from "./types";
 
 /**
@@ -89,21 +90,32 @@ export function parseProxiedToolName(name: string): { upstreamId: string; tool: 
   return { upstreamId: name.slice(0, i), tool: name.slice(i + 1) };
 }
 
-/** List all proxied tools across every upstream, for /api/mcp tools/list. */
+/**
+ * List all proxied tools across every upstream. Each downstream tool's
+ * description + schema is scanned at connect-time by the Tool Poisoning Shield;
+ * poisoned tools are flagged (and the shield quarantines them) so callers can
+ * keep them out of the agent's tools/list.
+ */
 export async function listAllProxiedTools(): Promise<
-  { upstream: McpUpstream; tool: DownstreamTool }[]
+  { upstream: McpUpstream; tool: DownstreamTool; poisoned: boolean }[]
 > {
-  const out: { upstream: McpUpstream; tool: DownstreamTool }[] = [];
+  const out: { upstream: McpUpstream; tool: DownstreamTool; poisoned: boolean }[] = [];
   for (const upstream of listUpstreams()) {
     try {
       const tools = await listDownstreamTools(upstream.url);
-      for (const tool of tools) out.push({ upstream, tool });
+      for (const tool of tools) {
+        const id = proxiedToolName(upstream.id, tool.name);
+        const hits = shieldDescription(id, tool.description, tool.inputSchema);
+        out.push({ upstream, tool, poisoned: hits.length > 0 });
+      }
     } catch {
       // Skip unreachable upstreams in the catalog rather than failing the list.
     }
   }
   return out;
 }
+
+export { isToolQuarantined };
 
 /**
  * Build a synthetic ToolDef for a proxied call so it can flow through the exact

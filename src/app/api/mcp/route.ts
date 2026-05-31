@@ -3,6 +3,7 @@ import { handleToolCall } from "@/lib/gateway";
 import {
   buildProxiedToolDef,
   getUpstreamById,
+  isToolQuarantined,
   listAllProxiedTools,
   parseProxiedToolName,
 } from "@/lib/mcp-upstreams";
@@ -80,12 +81,15 @@ export async function POST(req: NextRequest) {
         inputSchema: t.inputSchema,
       }));
       // Merge in tools proxied from registered downstream MCP servers, gated by
-      // this gateway and namespaced `<upstream>.<tool>`.
-      const proxied = (await listAllProxiedTools()).map(({ upstream, tool }) => ({
-        name: `${upstream.id}.${tool.name}`,
-        description: `${tool.description} [via ${upstream.name}, trust≥${upstream.minScore}]`,
-        inputSchema: tool.inputSchema,
-      }));
+      // this gateway and namespaced `<upstream>.<tool>`. Tools whose description
+      // is poisoned are quarantined by the shield and withheld from the agent.
+      const proxied = (await listAllProxiedTools())
+        .filter(({ poisoned }) => !poisoned)
+        .map(({ upstream, tool }) => ({
+          name: `${upstream.id}.${tool.name}`,
+          description: `${tool.description} [via ${upstream.name}, trust≥${upstream.minScore}]`,
+          inputSchema: tool.inputSchema,
+        }));
       return ok(id, { tools: [...native, ...proxied] });
     }
 
@@ -105,6 +109,16 @@ export async function POST(req: NextRequest) {
       if (proxied) {
         const upstream = getUpstreamById(proxied.upstreamId);
         if (!upstream) return err(id, -32601, `Unknown MCP upstream: ${proxied.upstreamId}`);
+        // Poison shield (description channel): scan the catalog on-demand so a
+        // direct call can't bypass a poisoned-description quarantine even if the
+        // agent never fetched tools/list first.
+        await listAllProxiedTools();
+        if (isToolQuarantined(name)) {
+          return ok(id, {
+            isError: true,
+            content: [{ type: "text", text: JSON.stringify({ denied: true, code: 403, message: `Tool "${name}" quarantined by poison shield (poisoned description)` }) }],
+          });
+        }
         const toolDef = buildProxiedToolDef(upstream, proxied.tool);
         outcome = await handleToolCall(agentId, toolDef.name, args, payment, toolDef);
       } else {
