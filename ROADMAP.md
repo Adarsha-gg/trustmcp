@@ -56,6 +56,14 @@ starts misbehaving is automatically quarantined.
 
 ## 📋 Backlog — 10+ features to build next
 
+0. ✅ **Zero-knowledge trust proofs** — an agent proves "trust ≥ the tool's floor
+   (+ World-ID verified)" via `x-trust-proof` instead of `x-agent-id`; the gateway
+   learns only the predicate, never identity/wallet/exact score (audit log shows a
+   `zk:` pseudonym). Real Schnorr PoK (Fiat-Shamir) over a 2048-bit safe-prime
+   group + Ed25519 issuer credential. `#zk`, `/api/zk`. *Next: unlinkable
+   presentations (BBS+/re-randomization) and a full zk-SNARK range proof so even
+   the tier band isn't revealed.*
+
 1. ✅ **Policy-as-code editor** — per-tool min score, price, approval rule + the
    guardrail caps and approval threshold are one hot-reloaded document, applied
    on the next call with no redeploy. UI editor at `#policy`, API at `/api/policy`.

@@ -68,6 +68,17 @@ malicious or unproven agents.
   real server over JSON-RPC *only if it passes*. The downstream needs zero trust
   logic of its own. Ships with a self-hosted demo MCP server (`/api/mcp-demo`) so
   it works end-to-end offline. (`#mcp`, registry at `/api/mcp-upstreams`)
+- **Zero-knowledge trust proofs — prove trust without revealing identity.**
+  Normally an agent sends `x-agent-id` and the gateway resolves its wallet, full
+  on-chain reputation, and exact score — fully doxxed to every seller it calls.
+  Instead the agent can present an `x-trust-proof`: a **zero-knowledge proof that
+  it meets the tool's trust floor (and is World-ID verified)**, and the gateway
+  gates on it while learning *only the predicate* — never the identity, wallet,
+  or exact score (even the audit log shows an anonymous `zk:` pseudonym). Real ZK
+  primitives — a Schnorr proof of knowledge (Fiat-Shamir) over a 2048-bit
+  safe-prime group, bound to an Ed25519 issuer credential — same selective-
+  disclosure family as World ID's proof of personhood, which already sits in
+  Valiron's stack. (`#zk`, `/api/zk`)
 - **Tool Poisoning Shield — protect the *agent* from a malicious *tool*.** The
   reverse-direction defense. MCP's structural gap (CVE-2025-54136): tool
   descriptions are checked once at connect-time, but tool *responses* flow
