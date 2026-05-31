@@ -6,6 +6,7 @@ import { Simulator } from "@/components/simulator";
 import { ByoApi } from "@/components/byoapi";
 import { Activity } from "@/components/activity";
 import { PassportPanel } from "@/components/passport";
+import { CliConnect } from "@/components/cli-connect";
 import { ZkPanel } from "@/components/zk-panel";
 import { GuardrailsPanel } from "@/components/guardrails-panel";
 import { ApprovalsPanel } from "@/components/approvals-panel";
@@ -21,6 +22,7 @@ export default function Page() {
       <Header />
       <Hero />
       <TierStrip />
+      <CliConnect />
       <PassportPanel />
       <ZkPanel />
       <Simulator />
