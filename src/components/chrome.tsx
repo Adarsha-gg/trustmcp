@@ -8,22 +8,25 @@ const DEPLOY_URL = "https://vercel.com/new/clone?repository-url=https://github.c
 
 export function Header() {
   const g = useGateway();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   return (
     <header
       style={{
         position: "sticky", top: 0, zIndex: 50,
-        background: "oklch(0.155 0.006 274 / 0.78)",
-        backdropFilter: "blur(14px)",
+        background: "oklch(0.99 0.006 85 / 0.82)",
+        backdropFilter: "blur(16px) saturate(1.2)",
+        boxShadow: "0 1px 0 var(--line-soft)",
         borderBottom: "1px solid var(--line-soft)",
       }}
     >
       <div className="shell between" style={{ height: 60 }}>
         <div className="row gap-16">
           <Wordmark />
-          <span className="pill hide-sm" style={{ color: g.connected ? "var(--green)" : "var(--text-3)", borderColor: g.connected ? "var(--green-line)" : "var(--line)", background: g.connected ? "var(--green-bg)" : "var(--bg-2)" }}>
-            <span className="live-dot" style={{ width: 6, height: 6, background: g.connected ? "var(--green)" : "var(--text-3)" }} /> {g.connected ? "GATEWAY LIVE" : "CONNECTING"}
+          <span className="pill hide-sm" style={{ color: mounted && g.connected ? "var(--green)" : "var(--text-3)", borderColor: mounted && g.connected ? "var(--green-line)" : "var(--line)", background: mounted && g.connected ? "var(--green-bg)" : "var(--bg-2)" }}>
+            <span className="live-dot" style={{ width: 6, height: 6, background: mounted && g.connected ? "var(--green)" : "var(--text-3)" }} /> {mounted ? (g.connected ? "GATEWAY LIVE" : "CONNECTING") : "GATEWAY"}
           </span>
-          {g.incident !== "normal" && (
+          {mounted && g.incident !== "normal" && (
             <span className="pill hide-sm" style={{ color: g.incident === "fail_closed" ? "var(--red)" : "var(--amber)", borderColor: g.incident === "fail_closed" ? "var(--red-line)" : "var(--amber-line)", background: g.incident === "fail_closed" ? "var(--red-bg)" : "var(--amber-bg)" }}>
               {g.incident === "fail_closed" ? "KILL SWITCH" : "READ ONLY"}
             </span>
@@ -32,12 +35,14 @@ export function Header() {
         <div className="row gap-12">
           <div className="seg" title="Demo runs anywhere: real Valiron API, strict, or offline mock">
             {(["auto", "live", "mock"] as Mode[]).map((m) => (
-              <button key={m} className={g.mode === m ? "active" : ""} onClick={() => g.setMode(m)}>{m}</button>
+              <button key={m} className={mounted && g.mode === m ? "active" : ""} onClick={() => g.setMode(m)}>{m}</button>
             ))}
           </div>
           <a className="btn btn-ghost btn-sm hide-sm" href="#passport">Passport</a>
           <a className="btn btn-ghost btn-sm hide-sm" href="#guardrails">Guardrails</a>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#byo">BYO API</a>
+          <a className="btn btn-ghost btn-sm hide-sm" href="#approvals">Approvals</a>
+          <a className="btn btn-ghost btn-sm hide-sm" href="#reputation">Write-back</a>
+          <a className="btn btn-ghost btn-sm hide-md" href="#byo">BYO API</a>
           <a className="btn btn-primary btn-sm" href={DEPLOY_URL} target="_blank" rel="noreferrer">Deploy gateway</a>
         </div>
       </div>
@@ -67,7 +72,7 @@ export function Hero() {
           <span className="eyebrow"><span className="dot" /> TRUST · GUARDRAILS · PAYMENTS</span>
           <h1 style={{ fontSize: 52, marginTop: 18, letterSpacing: "-0.03em" }}>
             A gate that decides<br />
-            <span style={{ color: "var(--text-2)" }}>which agents</span> you can trust.
+            <span style={{ color: "var(--accent)" }}>which agents</span> you can trust.
           </h1>
           <p className="sub" style={{ fontSize: 17, marginTop: 18 }}>
             TrustMCP sits in front of your tools and APIs and decides — in real time, before the call runs —
@@ -92,7 +97,7 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="panel" style={{ overflow: "hidden", boxShadow: "var(--shadow-2)" }}>
+        <div className="panel" style={{ overflow: "hidden", boxShadow: "var(--shadow-2)", borderColor: "var(--line)" }}>
           <div className="between" style={{ padding: "13px 16px", borderBottom: "1px solid var(--line-soft)" }}>
             <span className="row gap-8" style={{ fontSize: 13, fontWeight: 600 }}>
               <span className="live-dot" /> Live decision feed

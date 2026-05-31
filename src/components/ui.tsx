@@ -13,13 +13,13 @@ export function Mark({ size = 26 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
       <defs>
         <linearGradient id="mk" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="oklch(0.82 0.145 292)" />
-          <stop offset="1" stopColor="oklch(0.62 0.13 292)" />
+          <stop offset="0" stopColor="oklch(0.72 0.18 42)" />
+          <stop offset="1" stopColor="oklch(0.58 0.19 48)" />
         </linearGradient>
       </defs>
-      <polygon points="16,2 30,16 16,30 2,16" stroke="url(#mk)" strokeWidth="2" fill="oklch(0.30 0.07 292 / 0.25)" />
+      <polygon points="16,2 30,16 16,30 2,16" stroke="url(#mk)" strokeWidth="2" fill="oklch(0.62 0.19 45 / 0.12)" />
       <polygon points="16,9 23,16 16,23 9,16" fill="url(#mk)" />
-      <rect x="15" y="11.5" width="2" height="9" rx="1" fill="oklch(0.16 0.02 292)" />
+      <rect x="15" y="11.5" width="2" height="9" rx="1" fill="oklch(0.99 0.01 85)" />
     </svg>
   );
 }

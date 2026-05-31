@@ -7,6 +7,9 @@ import { ByoApi } from "@/components/byoapi";
 import { Activity } from "@/components/activity";
 import { PassportPanel } from "@/components/passport";
 import { GuardrailsPanel } from "@/components/guardrails-panel";
+import { ApprovalsPanel } from "@/components/approvals-panel";
+import { ReputationPanel } from "@/components/reputation-panel";
+import { PolicyPanel } from "@/components/policy-panel";
 import { OpsPanel } from "@/components/ops";
 
 export default function Page() {
@@ -18,7 +21,10 @@ export default function Page() {
       <PassportPanel />
       <Simulator />
       <GuardrailsPanel />
+      <ApprovalsPanel />
+      <ReputationPanel />
       <ByoApi />
+      <PolicyPanel />
       <OpsPanel />
       <Activity />
       <Footer />

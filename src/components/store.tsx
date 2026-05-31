@@ -45,6 +45,40 @@ export type GuardrailsSnapshot = {
   alerts: { id: string; ts: number; agentId: string; tool: string; type: string; message: string }[];
 };
 
+export type ApprovalRequest = {
+  id: string; key: string; ts: number; agentId: string; tool: string;
+  amountUsd: number | null; argsPreview: string; reason: string;
+  status: "pending" | "approved" | "denied"; resolvedAt?: number;
+};
+export type ApprovalsSnapshot = { pending: ApprovalRequest[]; resolved: ApprovalRequest[]; thresholdUsd: number };
+
+export type ToolPolicy = { minScore: number; basePrice: number; requiresApproval: boolean | null };
+export type PolicyDoc = {
+  tools: Record<string, ToolPolicy>;
+  guardrails: { budgetUsd: number; velocityUsd: number; burstMax: number; quarantineMinutes: number };
+  approvalThresholdUsd: number;
+};
+export type PolicyState = { policy: PolicyDoc; tools: { name: string; risk: string; description: string }[] };
+export type PolicyPatch = {
+  tools?: Record<string, Partial<ToolPolicy>>;
+  guardrails?: Partial<PolicyDoc["guardrails"]>;
+  approvalThresholdUsd?: number;
+};
+
+export type Verdict = "BOOST" | "PENALIZE" | "WATCH" | "NEUTRAL";
+export type ReputationSnapshot = {
+  chainHead: string;
+  committed: number;
+  pendingSignals: number;
+  agents: { agentId: string; delta: number; good: number; bad: number; pending: number; verdict: Verdict; suggestedScore: number }[];
+  signals: { id: string; ts: number; agentId: string; tool: string; kind: string; delta: number; note: string }[];
+  writeback: {
+    id: string; agentId: string; delta: number; signals: number; verdict: Verdict;
+    feedback: { agentId: string; score: number; tag: string; uri: string };
+    snapshotHash: string; previousHash: string; committedAt: number;
+  }[];
+};
+
 type Stats = { calls: number; allowed: number; blocked: number; paid: number; revenue: number };
 
 export type GateResponse = {
@@ -70,6 +104,9 @@ export interface GatewayStore {
   connected: boolean;
   streaming: boolean;
   guardrails: GuardrailsSnapshot | null;
+  reputation: ReputationSnapshot | null;
+  approvals: ApprovalsSnapshot | null;
+  policy: PolicyState | null;
   attackBusy: boolean;
   lastAttack: { total: number; allowed: number; blocked: number } | null;
   setStreaming: (b: boolean) => void;
@@ -79,6 +116,13 @@ export interface GatewayStore {
   inspect: (agentId: string) => Promise<AgentPassport | null>;
   refreshGuardrails: () => Promise<void>;
   resetGuardrails: () => Promise<void>;
+  refreshReputation: () => Promise<void>;
+  commitWriteback: () => Promise<number>;
+  refreshApprovals: () => Promise<void>;
+  resolveApproval: (id: string, approve: boolean) => Promise<void>;
+  refreshPolicy: () => Promise<void>;
+  savePolicy: (patch: PolicyPatch) => Promise<void>;
+  resetPolicy: () => Promise<void>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -119,6 +163,9 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [streaming, setStreaming] = useState(true);
   const [guardrails, setGuardrails] = useState<GuardrailsSnapshot | null>(null);
+  const [reputation, setReputation] = useState<ReputationSnapshot | null>(null);
+  const [approvals, setApprovals] = useState<ApprovalsSnapshot | null>(null);
+  const [policy, setPolicy] = useState<PolicyState | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastAttack, setLastAttack] = useState<{ total: number; allowed: number; blocked: number } | null>(null);
 
@@ -153,6 +200,67 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshReputation = useCallback(async () => {
+    try {
+      const r = await fetch("/api/reputation");
+      if (r.ok) setReputation(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshApprovals = useCallback(async () => {
+    try {
+      const r = await fetch("/api/approvals");
+      if (r.ok) setApprovals(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resolveApproval = useCallback(async (id: string, approve: boolean) => {
+    try {
+      const r = await fetch("/api/approvals", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: approve ? "approve" : "deny" }),
+      });
+      if (r.ok) setApprovals(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshPolicy = useCallback(async () => {
+    try {
+      const r = await fetch("/api/policy");
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const savePolicy = useCallback(async (patch: PolicyPatch) => {
+    try {
+      const r = await fetch("/api/policy", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+      });
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resetPolicyAction = useCallback(async () => {
+    try {
+      const r = await fetch("/api/policy", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset" }),
+      });
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   useEffect(() => {
     const es = new EventSource("/api/events");
     es.addEventListener("open", () => setConnected(true));
@@ -179,7 +287,10 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     fetch("/api/catalog").then((r) => r.json()).then((d) => { setTools(d.tools ?? []); setAgents(d.agents ?? []); }).catch(() => {});
     loadUpstreams();
     refreshGuardrails();
-  }, [loadConfig, loadUpstreams, refreshGuardrails]);
+    refreshReputation();
+    refreshApprovals();
+    refreshPolicy();
+  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy]);
 
   const setMode = useCallback(async (m: Mode) => {
     setModeState(m);
@@ -223,6 +334,17 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     await fetch("/api/guardrails", { method: "POST" }).catch(() => {});
     await refreshGuardrails();
   }, [refreshGuardrails]);
+
+  const commitWriteback = useCallback(async (): Promise<number> => {
+    try {
+      const r = await fetch("/api/reputation", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      setReputation(d);
+      return typeof d.justCommitted === "number" ? d.justCommitted : 0;
+    } catch {
+      return 0;
+    }
+  }, []);
 
   const addUpstream = useCallback(async (input: NewUpstream) => {
     const res = await fetch("/api/upstreams", {
@@ -298,8 +420,10 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const store: GatewayStore = {
     decisions, stats, upstreams, tools, agents, mode, chain, operator, incident,
-    connected, streaming, guardrails, attackBusy, lastAttack,
+    connected, streaming, guardrails, reputation, approvals, policy, attackBusy, lastAttack,
     setStreaming, setMode, setIncident, gate, inspect, refreshGuardrails, resetGuardrails,
+    refreshReputation, commitWriteback, refreshApprovals, resolveApproval,
+    refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

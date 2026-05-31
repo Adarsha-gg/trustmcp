@@ -92,7 +92,7 @@ function TestResponse({ agent, resp }: { agent: string; resp: GateResponse }) {
     ? { status, route: d.route, forwarded: true, tier: d.tier, ...(d.payment ? { paid: fmt(d.payment.amount), tx: shortHash(d.payment.txHash) } : {}), upstream: tryPreview(resp.http?.bodyPreview) }
     : { status, type: "trustmcp/" + d.blockedBy, title: d.reasons[0], score: d.score, tier: d.tier, retryAfter: 30 };
   return (
-    <pre className="code fade-in mt-12" style={{ margin: 0, fontSize: 11.5, borderColor: ok ? "var(--green-line)" : "var(--red-line)", background: ok ? "oklch(0.20 0.03 150 / 0.4)" : "oklch(0.21 0.04 25 / 0.4)" }}>
+    <pre className="code fade-in mt-12" style={{ margin: 0, fontSize: 11.5, borderColor: ok ? "var(--green-line)" : "var(--red-line)", background: ok ? "var(--surface-pass)" : "var(--surface-fail)" }}>
       <div className="between" style={{ marginBottom: 6 }}>
         <span className={"verdict " + (ok ? "allow" : "deny")}>{ok ? "▸ 200 ALLOW" : status === 402 ? "◇ 402 PAY" : "■ 403 DENY"} · {agent}</span>
         <span className="dimmer">{ok ? "application/json" : "application/problem+json"}</span>
