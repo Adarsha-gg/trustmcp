@@ -56,22 +56,29 @@ starts misbehaving is automatically quarantined.
 
 ## 📋 Backlog — 10+ features to build next
 
-1. **Policy-as-code editor** — define per-tool/per-agent rules (allowed scopes,
-   max amount, allowed hours, geo) in the UI or a `trustmcp.policy.ts`, hot-reloaded.
+1. ✅ **Policy-as-code editor** — per-tool min score, price, approval rule + the
+   guardrail caps and approval threshold are one hot-reloaded document, applied
+   on the next call with no redeploy. UI editor at `#policy`, API at `/api/policy`.
+   *Next: per-agent scopes, allowed hours/geo, a checked-in `trustmcp.policy.ts`.*
 2. **Real MCP transport via official SDK** — adopt `@modelcontextprotocol/sdk`
    Streamable HTTP + session management so any compliant client/inspector works,
    and proxy to real downstream MCP tool servers (not just mock executors).
-3. **Human-in-the-loop approvals** — high-risk calls (e.g. `send_payment` > $X)
-   pause and ping a Slack/Telegram/web approval before executing; agent gets a
-   202 + resumes on approve. Pairs with Valiron's webhook events.
+3. ✅ **Human-in-the-loop approvals** — high-stakes calls (RED tools, or ≥ the
+   approval threshold) pause at the gateway; the agent gets a `202`, the call
+   waits in the review queue (`#approvals`, `/api/approvals`), and resumes on the
+   agent's retry once approved (or is blocked on deny). *Next: push the pending
+   request to Slack/Telegram via Valiron webhook events instead of polling.*
 4. ~~**x402 settlement integration**~~ ✅ done (mock settlement; swap in a real
    facilitator / on-chain settle next). Next: real USDC settlement on Base.
 5. **Audit log + tamper-evident trail** — persist every decision to a database
    and commit Valiron `getAgentSnapshot()` hash chains on-chain for provable,
    immutable history (compliance / disputes).
-6. **Reputation write-back** — when an agent misbehaves or behaves well at the
-   gateway, submit ERC-8004 feedback so the whole network benefits (closes the
-   trust loop, not just consumes it).
+6. ✅ **Reputation write-back** — runtime behavior at the gateway becomes a
+   recommended trust delta per agent, staged as ERC-8004 feedback and anchored in
+   a SHA-256 hash chain (the shape `getAgentSnapshot()` expects). UI at
+   `#reputation`, API at `/api/reputation`. Closes the loop — the gateway is a
+   *data source* for Valiron, not just a consumer. *Next: submit the feedback
+   on-chain via a signer / real ERC-8004 registry write.*
 7. **Anomaly ML scoring** — per-agent behavioral baselines (tool mix, timing,
    args entropy) with drift detection, beyond static thresholds.
 8. **Multi-tenant operator console** — teams, multiple gateways, per-environment

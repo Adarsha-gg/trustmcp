@@ -16,10 +16,18 @@ Built on [`@valiron/sdk`](https://www.npmjs.com/package/@valiron/sdk) (ERC-8004
 on-chain reputation + behavioral sandbox + Moody's-style AAA→C tiers).
 
 ```
-Agent ──tools/call──▶  TrustMCP gateway  ──▶ valiron.gate()  ──▶ allow / throttle / block
-                              │
-                              └──▶ live decision feed (dashboard)
+Agent ─tools/call─▶  TrustMCP gateway                                       ──▶ allow / deny
+                          │
+   identity ─▶ Valiron trust ─▶ guardrails ─▶ human approval ─▶ x402 pay ─▶ run
+                          │                                                   │
+                          └──▶ live decision feed (dashboard)                 │
+                          ◀── behavioral signal write-back to Valiron ◀───────┘
 ```
+
+The gateway doesn't just *consume* Valiron's trust score — every runtime decision
+(an injection caught, a budget drained, a paid call honored) is written **back**
+into Valiron's reputation graph as hash-chained ERC-8004 feedback. TrustMCP is the
+MCP-native enforcement layer on top of Valiron, and a data source for it.
 
 ## Why it matters
 
@@ -70,6 +78,22 @@ malicious or unproven agents.
   budgets + velocity caps, prompt-injection/exfiltration screening on tool
   arguments, high-risk burst detection, and automatic **quarantine**. This is
   the rogue-agent defense identity alone can't provide (see `ROADMAP.md`).
+- **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
+  TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
+  with a recommended trust delta (injection caught → penalize, paid call honored
+  → boost), and **Commit write-back** stages them as ERC-8004 feedback anchored
+  in a tamper-evident SHA-256 hash chain — the exact shape Valiron's
+  `getAgentSnapshot()` is designed for. The gateway becomes a *data source* for
+  the trust graph it runs on, not just a consumer. (`#reputation`)
+- **Human-in-the-loop approvals.** High-stakes calls (move money, delete data)
+  *pause* at the gateway even for a AAA agent: the agent gets a `202`, the call
+  waits in a review queue, and resumes on the agent's retry once a human approves
+  (or is blocked on deny). Pause → approve → resume, built into the gate.
+  (`#approvals`)
+- **Policy-as-code, hot-reloaded.** Trust thresholds, prices, per-tool approval
+  rules, and guardrail caps are one editable document, applied on the *next call*
+  with no redeploy — the difference between a fixed demo and a product an
+  operator runs. (`#policy`)
 - **Agent Passport inspector** — resolve any agent ID / wallet into its full
   Valiron trust profile: on-chain ERC-8004 reputation, behavioral sandbox tier,
   World ID proof-of-personhood, and routing — a credit report for agents.
