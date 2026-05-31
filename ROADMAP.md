@@ -90,8 +90,9 @@ starts misbehaving is automatically quarantined.
    `#reputation`, API at `/api/reputation`. Closes the loop — the gateway is a
    *data source* for Valiron, not just a consumer. *Next: submit the feedback
    on-chain via a signer / real ERC-8004 registry write.*
-7. **Anomaly ML scoring** — per-agent behavioral baselines (tool mix, timing,
-   args entropy) with drift detection, beyond static thresholds.
+7. ✅ **Anomaly scoring** — operator API/MCP now detects per-agent behavioral
+   drift from recent decisions: tool mix, block-rate spikes, and entropy jumps.
+   Next: persist longer baselines and add model-assisted args-entropy scoring.
 8. **Multi-tenant operator console** — teams, multiple gateways, per-environment
    keys, role-based access, and usage/cost dashboards per project.
 9. **Spend analytics & alerts** — budget burn-down charts, anomaly alerts via

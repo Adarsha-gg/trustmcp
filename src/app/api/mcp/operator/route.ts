@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
+import { anomalyReport } from "@/lib/anomaly";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
 import { recentDecisions } from "@/lib/events";
 import { guardrailsSnapshot } from "@/lib/guardrails";
@@ -164,6 +165,12 @@ const TOOLS: OpTool[] = [
       const s = guardrailsSnapshot();
       return { policy: s.policy, agents: s.agents.slice(0, 8), recentAlerts: s.alerts.slice(0, 6) };
     },
+  },
+  {
+    name: "anomaly_report",
+    description: "Detect per-agent behavior drift from recent decisions: tool-mix drift, block-rate spikes, and entropy jumps.",
+    inputSchema: obj({ limit: num }),
+    run: (a) => anomalyReport(typeof a.limit === "number" ? a.limit : 200),
   },
   {
     name: "shield_status",

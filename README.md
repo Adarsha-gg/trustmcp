@@ -128,6 +128,9 @@ malicious or unproven agents.
   budgets + velocity caps, prompt-injection/exfiltration screening on tool
   arguments, high-risk burst detection, and automatic **quarantine**. This is
   the rogue-agent defense identity alone can't provide (see `ROADMAP.md`).
+- **Anomaly scoring.** `GET /api/anomalies` and operator MCP `anomaly_report`
+  score per-agent behavior drift from recent decisions: tool-mix changes,
+  block-rate spikes, and tool-entropy jumps.
 - **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
   TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
   with a recommended trust delta (injection caught → penalize, paid call honored
