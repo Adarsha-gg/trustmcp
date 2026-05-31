@@ -68,6 +68,15 @@ malicious or unproven agents.
   real server over JSON-RPC *only if it passes*. The downstream needs zero trust
   logic of its own. Ships with a self-hosted demo MCP server (`/api/mcp-demo`) so
   it works end-to-end offline. (`#mcp`, registry at `/api/mcp-upstreams`)
+- **Tool Poisoning Shield — protect the *agent* from a malicious *tool*.** The
+  reverse-direction defense. MCP's structural gap (CVE-2025-54136): tool
+  descriptions are checked once at connect-time, but tool *responses* flow
+  straight into the model with no equivalent check. As the gateway, TrustMCP
+  scans **both** channels — quarantining tools whose *description* hides
+  instructions (rug-pull / supply-chain) so they never reach `tools/list`, and
+  blocking poisoned *responses* (hidden instructions, exfiltration directives,
+  invisible-unicode payloads) before they reach the agent's context. (`#shield`,
+  `/api/shield`)
 - **Per-tool trust policy** — each tool declares a minimum Valiron score; risky
   tools (`send_payment`, `delete_records`) demand AAA-grade trust.
 - **Risk-adjusted dynamic pricing** — bad agents pay up to 8× per call (the
