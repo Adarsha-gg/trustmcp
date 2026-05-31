@@ -7,7 +7,7 @@ import { isOperatorEnabled, operatorGate } from "./operator";
 import { getToolPolicy } from "./policy";
 import { dynamicPrice, TOOLS_BY_NAME } from "./tools";
 import { evaluateAgent } from "./trust";
-import type { Decision, TrustResult } from "./types";
+import type { Decision, ToolDef, TrustResult } from "./types";
 import {
   buildPaymentRequirements,
   PAYMENT_ASSET,
@@ -47,8 +47,11 @@ export async function handleToolCall(
   toolName: string,
   args: Record<string, unknown>,
   payment?: string | null,
+  /** When set, gate this tool instead of looking it up — used for proxied
+   *  downstream-MCP tools whose `run` forwards to a real upstream server. */
+  toolOverride?: ToolDef,
 ): Promise<GateOutcome> {
-  const tool = TOOLS_BY_NAME.get(toolName);
+  const tool = toolOverride ?? TOOLS_BY_NAME.get(toolName);
 
   if (!tool) {
     return { error: { code: -32601, message: `Unknown tool: ${toolName}` } } as GateOutcome;
@@ -95,8 +98,8 @@ export async function handleToolCall(
   }
 
   // Effective rules come from policy-as-code (hot-editable), falling back to the
-  // tool's declared defaults.
-  const pol = getToolPolicy(toolName);
+  // tool's declared defaults (so proxied tools without a policy entry still gate).
+  const pol = getToolPolicy(toolName, { minScore: tool.minScore, basePrice: tool.basePrice });
 
   let trust: TrustResult;
   if (isOperatorEnabled()) {

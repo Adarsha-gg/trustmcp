@@ -65,6 +65,14 @@ export type PolicyPatch = {
   approvalThresholdUsd?: number;
 };
 
+export type McpUpstream = {
+  id: string; name: string; url: string; minScore: number; pricePerCall: number;
+  risk: string; builtin: boolean; reachable: boolean;
+  tools: { name: string; description: string }[];
+};
+export type McpUpstreamsSnapshot = { upstreams: McpUpstream[] };
+export type NewMcpUpstream = { id: string; name: string; url: string; minScore: number; risk: string };
+
 export type Verdict = "BOOST" | "PENALIZE" | "WATCH" | "NEUTRAL";
 export type ReputationSnapshot = {
   chainHead: string;
@@ -107,6 +115,7 @@ export interface GatewayStore {
   reputation: ReputationSnapshot | null;
   approvals: ApprovalsSnapshot | null;
   policy: PolicyState | null;
+  mcpUpstreams: McpUpstreamsSnapshot | null;
   attackBusy: boolean;
   lastAttack: { total: number; allowed: number; blocked: number } | null;
   setStreaming: (b: boolean) => void;
@@ -123,6 +132,10 @@ export interface GatewayStore {
   refreshPolicy: () => Promise<void>;
   savePolicy: (patch: PolicyPatch) => Promise<void>;
   resetPolicy: () => Promise<void>;
+  refreshMcpUpstreams: () => Promise<void>;
+  registerMcpUpstream: (input: NewMcpUpstream) => Promise<{ ok: boolean; error?: string }>;
+  removeMcpUpstream: (id: string) => Promise<void>;
+  callProxiedTool: (agentId: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -166,6 +179,7 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   const [reputation, setReputation] = useState<ReputationSnapshot | null>(null);
   const [approvals, setApprovals] = useState<ApprovalsSnapshot | null>(null);
   const [policy, setPolicy] = useState<PolicyState | null>(null);
+  const [mcpUpstreams, setMcpUpstreams] = useState<McpUpstreamsSnapshot | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastAttack, setLastAttack] = useState<{ total: number; allowed: number; blocked: number } | null>(null);
 
@@ -261,6 +275,51 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshMcpUpstreams = useCallback(async () => {
+    try {
+      const r = await fetch("/api/mcp-upstreams");
+      if (r.ok) setMcpUpstreams(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const registerMcpUpstream = useCallback(async (input: NewMcpUpstream) => {
+    const r = await fetch("/api/mcp-upstreams", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: d.error ?? "Failed to register" };
+    setMcpUpstreams(d);
+    return { ok: true };
+  }, []);
+
+  const removeMcpUpstream = useCallback(async (id: string) => {
+    try {
+      const r = await fetch(`/api/mcp-upstreams?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (r.ok) setMcpUpstreams(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Fire a proxied downstream-MCP tool through TrustMCP's own /api/mcp endpoint,
+  // exercising the full gate -> guardrails -> forward path.
+  const callProxiedTool = useCallback(async (agentId: string, tool: string, args: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-agent-id": agentId },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : d;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     const es = new EventSource("/api/events");
     es.addEventListener("open", () => setConnected(true));
@@ -290,7 +349,8 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     refreshReputation();
     refreshApprovals();
     refreshPolicy();
-  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy]);
+    refreshMcpUpstreams();
+  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams]);
 
   const setMode = useCallback(async (m: Mode) => {
     setModeState(m);
@@ -420,10 +480,11 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const store: GatewayStore = {
     decisions, stats, upstreams, tools, agents, mode, chain, operator, incident,
-    connected, streaming, guardrails, reputation, approvals, policy, attackBusy, lastAttack,
+    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, attackBusy, lastAttack,
     setStreaming, setMode, setIncident, gate, inspect, refreshGuardrails, resetGuardrails,
     refreshReputation, commitWriteback, refreshApprovals, resolveApproval,
     refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
+    refreshMcpUpstreams, registerMcpUpstream, removeMcpUpstream, callProxiedTool,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

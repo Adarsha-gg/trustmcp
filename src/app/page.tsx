@@ -10,6 +10,7 @@ import { GuardrailsPanel } from "@/components/guardrails-panel";
 import { ApprovalsPanel } from "@/components/approvals-panel";
 import { ReputationPanel } from "@/components/reputation-panel";
 import { PolicyPanel } from "@/components/policy-panel";
+import { McpUpstreamsPanel } from "@/components/mcp-upstreams-panel";
 import { OpsPanel } from "@/components/ops";
 
 export default function Page() {
@@ -23,6 +24,7 @@ export default function Page() {
       <GuardrailsPanel />
       <ApprovalsPanel />
       <ReputationPanel />
+      <McpUpstreamsPanel />
       <ByoApi />
       <PolicyPanel />
       <OpsPanel />

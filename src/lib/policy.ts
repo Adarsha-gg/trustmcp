@@ -53,10 +53,18 @@ export function getPolicy(): PolicyDoc {
   return doc();
 }
 
-export function getToolPolicy(name: string): ToolPolicy {
+export function getToolPolicy(
+  name: string,
+  fallback?: { minScore: number; basePrice: number },
+): ToolPolicy {
   const d = doc();
+  if (d.tools[name]) return d.tools[name];
   const t = TOOLS.find((x) => x.name === name);
-  return d.tools[name] ?? { minScore: t?.minScore ?? 65, basePrice: t?.basePrice ?? 0, requiresApproval: null };
+  return {
+    minScore: fallback?.minScore ?? t?.minScore ?? 65,
+    basePrice: fallback?.basePrice ?? t?.basePrice ?? 0,
+    requiresApproval: null,
+  };
 }
 
 export function getGuardrailPolicy(): GuardrailPolicy {
