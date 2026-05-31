@@ -67,7 +67,8 @@ starts misbehaving is automatically quarantined.
 1. ✅ **Policy-as-code editor** — per-tool min score, price, approval rule + the
    guardrail caps and approval threshold are one hot-reloaded document, applied
    on the next call with no redeploy. UI editor at `#policy`, API at `/api/policy`.
-   *Next: per-agent scopes, allowed hours/geo, a checked-in `trustmcp.policy.ts`.*
+   Defaults are seeded from checked-in `trustmcp.policy.ts`. *Next: per-agent
+   scopes, allowed hours/geo.*
 2. ✅ **Real downstream-MCP passthrough** — register a real MCP server URL; its
    tools appear in `/api/mcp` namespaced `<upstream>.<tool>` and trust-gated, and
    a `tools/call` runs the full pipeline then forwards over JSON-RPC. Self-hosted

@@ -1,3 +1,4 @@
+import CHECKED_IN_POLICY from "../../trustmcp.policy";
 import { TOOLS } from "./tools";
 import type { MoodysTier } from "./types";
 
@@ -50,20 +51,25 @@ function defaultTierQuotas(): Record<MoodysTier, number> {
 
 function defaults(): PolicyDoc {
   const tools: Record<string, ToolPolicy> = {};
+  const checkedIn: PolicyDoc = CHECKED_IN_POLICY;
   for (const t of TOOLS) {
-    tools[t.name] = { minScore: t.minScore, basePrice: t.basePrice, requiresApproval: null };
+    tools[t.name] = checkedIn.tools[t.name] ?? {
+      minScore: t.minScore,
+      basePrice: t.basePrice,
+      requiresApproval: null,
+    };
   }
   return {
     tools,
     guardrails: {
-      budgetUsd: 1.0,
-      velocityUsd: 0.4,
-      burstMax: 4,
-      quarantineMinutes: 5,
-      quotaWindowMinutes: 5,
-      tierQuotas: defaultTierQuotas(),
+      ...checkedIn.guardrails,
+      quotaWindowMinutes: checkedIn.guardrails.quotaWindowMinutes ?? 5,
+      tierQuotas: {
+        ...defaultTierQuotas(),
+        ...(checkedIn.guardrails.tierQuotas ?? {}),
+      },
     },
-    approvalThresholdUsd: 10,
+    approvalThresholdUsd: checkedIn.approvalThresholdUsd,
   };
 }
 
