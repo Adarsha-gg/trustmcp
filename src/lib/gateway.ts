@@ -1,4 +1,4 @@
-import { needsApproval, requireApproval } from "./approvals";
+import { consumeApproval, needsApproval, requireApproval } from "./approvals";
 import { recordDecision } from "./events";
 import { checkGuardrails, recordSpend } from "./guardrails";
 import { getIncident } from "./config";
@@ -200,6 +200,7 @@ export async function handleToolCall(
 
   // Human-in-the-loop: high-stakes calls pause for sign-off even when fully
   // trusted. First sight -> 202 pending; on retry the operator's verdict applies.
+  let consumeSatisfiedApproval = false;
   if (needsApproval(tool, args)) {
     const check = requireApproval(agentId, tool, args);
     if (check.outcome === "wait") {
@@ -226,7 +227,9 @@ export async function handleToolCall(
       recordDecision(decision);
       return { decision, error: { code: 403, message: "Approval denied by operator" } };
     }
-    // outcome === "execute" -> approved; fall through to payment + run.
+    // outcome === "execute" -> approved; consume after the downstream tool runs so
+    // a pre-execution payment challenge does not burn the human approval.
+    consumeSatisfiedApproval = true;
   }
 
   // x402: paid tools require settled payment before execution. Price is already
@@ -250,6 +253,7 @@ export async function handleToolCall(
     }
 
     const result = await tool.run(args);
+    if (consumeSatisfiedApproval) consumeApproval(agentId, tool, args);
     recordSpend(agentId, price);
     const poison = poisonGuard(base, agentId, toolName, result);
     if (poison) return poison;
@@ -270,6 +274,7 @@ export async function handleToolCall(
 
   // Free tool — no payment needed.
   const result = await tool.run(args);
+  if (consumeSatisfiedApproval) consumeApproval(agentId, tool, args);
   recordSpend(agentId, price);
   const poison = poisonGuard(base, agentId, toolName, result);
   if (poison) return poison;

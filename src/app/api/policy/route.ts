@@ -1,4 +1,5 @@
 import { getPolicy, resetPolicy, updatePolicy, type PolicyPatch } from "@/lib/policy";
+import { requireOperator } from "@/lib/operator-auth";
 import { TOOLS } from "@/lib/tools";
 
 export const runtime = "nodejs";
@@ -16,6 +17,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+
   const body = await req.json().catch(() => ({}));
   if ((body as { action?: string }).action === "reset") {
     resetPolicy();

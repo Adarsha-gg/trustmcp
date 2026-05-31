@@ -5,6 +5,7 @@ import {
   registerUpstream,
   removeUpstream,
 } from "@/lib/mcp-upstreams";
+import { requireOperator } from "@/lib/operator-auth";
 import type { RiskLevel } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -35,6 +36,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+
   const body = await req.json().catch(() => ({}));
   const { id, name, url, minScore, pricePerCall, risk } = body as {
     id?: string; name?: string; url?: string; minScore?: number; pricePerCall?: number; risk?: RiskLevel;
@@ -53,6 +57,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+
   const id = new URL(req.url).searchParams.get("id");
   if (id) removeUpstream(id);
   return Response.json(await snapshot());

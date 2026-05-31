@@ -1,6 +1,7 @@
 import { callDownstreamTool, listDownstreamTools, type DownstreamTool } from "./mcp-client";
 import { isToolQuarantined, shieldDescription } from "./poisoning";
 import type { RiskLevel, ToolDef } from "./types";
+import { assertSafeUrl, UnsafeUrlError } from "./upstreams";
 
 /**
  * Registry of downstream MCP servers that TrustMCP gates. Each upstream is a
@@ -68,9 +69,23 @@ export function getUpstreamById(id: string): McpUpstream | undefined {
 export function registerUpstream(input: Omit<McpUpstream, "builtin">): { ok: boolean; error?: string } {
   seed();
   if (!input.id || !/^[a-z0-9-]+$/.test(input.id)) return { ok: false, error: "id must be lowercase alphanumeric / dashes" };
-  if (!/^https?:\/\//.test(input.url)) return { ok: false, error: "url must be http(s)" };
   if (store().upstreams.has(input.id)) return { ok: false, error: "id already registered" };
-  store().upstreams.set(input.id, { ...input });
+  if (!["GREEN", "YELLOW", "RED"].includes(input.risk)) return { ok: false, error: "risk must be GREEN, YELLOW, or RED" };
+
+  let url: URL;
+  try {
+    url = assertSafeUrl(input.url);
+  } catch (e) {
+    return { ok: false, error: e instanceof UnsafeUrlError ? e.message : "Invalid upstream URL" };
+  }
+
+  store().upstreams.set(input.id, {
+    ...input,
+    name: input.name.trim().slice(0, 80) || input.id,
+    url: (url.origin + url.pathname).replace(/\/$/, ""),
+    minScore: Math.round(clampNum(input.minScore, 50, 0, 100)),
+    pricePerCall: clampNum(input.pricePerCall, 0, 0, 100),
+  });
   return { ok: true };
 }
 
@@ -132,4 +147,10 @@ export function buildProxiedToolDef(upstream: McpUpstream, tool: string): ToolDe
     inputSchema: { type: "object" },
     run: (args) => callDownstreamTool(upstream.url, tool, args),
   };
+}
+
+function clampNum(v: unknown, dflt: number, min: number, max: number): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.min(max, Math.max(min, n));
 }

@@ -1,3 +1,4 @@
+import { requireOperator } from "@/lib/operator-auth";
 import { resetShield, shieldSnapshot } from "@/lib/poisoning";
 
 export const runtime = "nodejs";
@@ -8,6 +9,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+
   const body = await req.json().catch(() => ({}));
   if ((body as { action?: string }).action === "reset") {
     resetShield();

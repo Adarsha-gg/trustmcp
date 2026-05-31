@@ -131,6 +131,12 @@ export function requireApproval(
   return { outcome: "wait", request: req };
 }
 
+export function consumeApproval(agentId: string, tool: ToolDef, args: Record<string, unknown>): void {
+  const s = store();
+  const key = keyFor(agentId, tool.name, args);
+  s.byKey.delete(key);
+}
+
 export function resolveApproval(id: string, approve: boolean): ApprovalRequest | null {
   const s = store();
   for (const req of s.byKey.values()) {

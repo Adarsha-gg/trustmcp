@@ -71,7 +71,7 @@ Watch the `injection` alert fire + the agent flip to **QUARANTINED**.
 > moves money — the call *pauses* at the gateway, the agent gets a 202, and it
 > waits here."
 
-Click **Approve**. 
+Click **Approve**.
 > "I approve, and the agent's retry goes through. Deny, and it's blocked. That's
 > human-in-the-loop, built into the gate."
 

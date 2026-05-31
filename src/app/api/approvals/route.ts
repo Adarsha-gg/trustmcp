@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resetApprovals, resolveApproval } from "@/lib/approvals";
+import { requireOperator } from "@/lib/operator-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+
   const body = await req.json().catch(() => ({}));
   const { id, action } = body as { id?: string; action?: string };
 
