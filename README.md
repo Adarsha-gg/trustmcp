@@ -61,6 +61,18 @@ malicious or unproven agents.
 
 - **MCP-compatible endpoint** (`POST /api/mcp`, JSON-RPC: `initialize`,
   `tools/list`, `tools/call`) — point any MCP client at it.
+- **Operate the gateway from your CLI — no dashboard.** A second MCP server at
+  `/api/mcp/operator` exposes the whole operator console as tools, so you manage
+  TrustMCP by *talking to it* from Claude/Cursor: `inspect_agent`,
+  `register_mcp_server`, `register_api`, `list_pending_approvals`,
+  `resolve_approval`, `commit_writeback`, `set_incident_mode` (kill switch),
+  `shield_status`, `generate_trust_proof`, and more. One command to add it:
+  ```bash
+  claude mcp add --transport http trustmcp-ops \
+    https://<deploy>/api/mcp/operator --header "x-operator-token: $TOKEN"
+  ```
+  Then: *"register my API", "show the riskiest agents", "approve that payment",
+  "flip the kill switch"* — all from the CLI. (operator-token gated.)
 - **Real downstream-MCP passthrough — drop-in protection for any MCP server.**
   Register a real downstream MCP server URL and its tools appear in *this*
   gateway, namespaced `<upstream>.<tool>` and trust-gated. A `tools/call` runs

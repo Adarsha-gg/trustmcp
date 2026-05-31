@@ -159,6 +159,14 @@ curl -s -X POST $HOST/api/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"read_customer_records","arguments":{"customerId":"c1"}}}'
 #   -> allowed; the decision logs agentId "zk:<hash>", never the real id / score.
 curl -s $HOST/api/zk   # issuer key + crypto self-test (prove/verify, tamper-reject)
+
+# 9. Operate the gateway from MCP (no dashboard) — list operator tools, then
+#    drive one. In a real client: `claude mcp add --transport http trustmcp-ops
+#    $HOST/api/mcp/operator --header "x-operator-token: $TOKEN"`
+curl -s -X POST $HOST/api/mcp/operator -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl -s -X POST $HOST/api/mcp/operator -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"gateway_status","arguments":{}}}'
 ```
 
 ---
@@ -171,6 +179,10 @@ Same spine, with these additions:
   to the low-trust agent and click again — blocked at the gate, the downstream is
   never touched. Then say: *"point this at any real MCP server — GitHub, Slack —
   and it's instantly protected, zero code on their side."*
+- **Operate from the CLI** (`#cli`): show the one-line `claude mcp add` for the
+  operator console. Say: *"you never open this dashboard — you add TrustMCP to
+  Claude or Cursor and just talk to it: register an API, approve a payment, flip
+  the kill switch. The dashboard is only here so you can see what happened."*
 - **Zero-knowledge trust proof** (`#zk`): pick the AAA agent → "Generate ZK
   proof." Show the side-by-side — *revealed:* tier ≥ AAA + World ID; *hidden:*
   agent id, wallet, exact score (96). Then call a tool with the proof: it's
