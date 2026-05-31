@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, sign as edSign, verify as edVerify, type KeyObject } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, sign as edSign, verify as edVerify, type KeyObject } from "node:crypto";
 import type { MoodysTier } from "./types";
 
 /**
@@ -65,11 +65,7 @@ function hashToScalar(...parts: string[]): bigint {
 }
 
 function randScalar(): bigint {
-  // 256 bits of entropy reduced into [1, Q).
-  const bytes = createHash("sha256")
-    .update(`${Date.now()}:${Math.random()}:${process.hrtime.bigint()}`)
-    .digest("hex");
-  const v = BigInt("0x" + bytes) % Q;
+  const v = BigInt("0x" + randomBytes(32).toString("hex")) % Q;
   return v === 0n ? 1n : v;
 }
 

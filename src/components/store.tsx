@@ -18,7 +18,7 @@ export type Decision = {
   route: string;
   price: number;
   reasons: string[];
-  source: "live" | "mock";
+  source: "live" | "mock" | "zk";
   payment?: { state: "required" | "settled"; amount: number; network: string; asset: string; txHash?: string };
 };
 
