@@ -2,6 +2,17 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Adarsha-gg/trustmcp)
 
+## Judge Path
+
+If you are reviewing this cold, start here:
+
+- [Hackathon pitch](HACKATHON_PITCH.md) — what to say, what to demo, what is real
+- [How it works](HOW_IT_WORKS.md) — plain-English architecture and local curl commands
+- [Demo script](DEMO.md) — 120-second video script and backup terminal path
+
+The core idea: **Valiron tells you who the agent is. TrustMCP decides what that
+agent can do right now, at runtime, before each MCP tool call.**
+
 > **One-click deploy** spins up your own gateway. Then register any HTTPS API in
 > the UI (or `POST /api/upstreams`) and it's instantly trust-gated + x402-priced
 > at `https://<your-deploy>/api/gateway/<id>/<path>`.
@@ -16,10 +27,18 @@ Built on [`@valiron/sdk`](https://www.npmjs.com/package/@valiron/sdk) (ERC-8004
 on-chain reputation + behavioral sandbox + Moody's-style AAA→C tiers).
 
 ```
-Agent ──tools/call──▶  TrustMCP gateway  ──▶ valiron.gate()  ──▶ allow / throttle / block
-                              │
-                              └──▶ live decision feed (dashboard)
+Agent ─tools/call─▶  TrustMCP gateway                                       ──▶ allow / deny
+                          │
+   identity ─▶ Valiron trust ─▶ guardrails ─▶ human approval ─▶ x402 pay ─▶ run
+                          │                                                   │
+                          └──▶ live decision feed (dashboard)                 │
+                          ◀── behavioral signal write-back to Valiron ◀───────┘
 ```
+
+The gateway doesn't just *consume* Valiron's trust score — every runtime decision
+(an injection caught, a budget drained, a paid call honored) is written **back**
+into Valiron's reputation graph as hash-chained ERC-8004 feedback. TrustMCP is the
+MCP-native enforcement layer on top of Valiron, and a data source for it.
 
 ## Why it matters
 
@@ -53,6 +72,45 @@ malicious or unproven agents.
 
 - **MCP-compatible endpoint** (`POST /api/mcp`, JSON-RPC: `initialize`,
   `tools/list`, `tools/call`) — point any MCP client at it.
+- **Operate the gateway from your CLI — no dashboard.** A second MCP server at
+  `/api/mcp/operator` exposes the whole operator console as tools, so you manage
+  TrustMCP by *talking to it* from Claude/Cursor: `inspect_agent`,
+  `register_mcp_server`, `register_api`, `list_pending_approvals`,
+  `resolve_approval`, `commit_writeback`, `set_incident_mode` (kill switch),
+  `shield_status`, `generate_trust_proof`, and more. One command to add it:
+  ```bash
+  claude mcp add --transport http trustmcp-ops \
+    https://<deploy>/api/mcp/operator --header "x-operator-token: $TOKEN"
+  ```
+  Then: *"register my API", "show the riskiest agents", "approve that payment",
+  "flip the kill switch"* — all from the CLI. (operator-token gated.)
+- **Real downstream-MCP passthrough — drop-in protection for any MCP server.**
+  Register a real downstream MCP server URL and its tools appear in *this*
+  gateway, namespaced `<upstream>.<tool>` and trust-gated. A `tools/call` runs
+  the full pipeline — trust → guardrails → approval → x402 — then forwards to the
+  real server over JSON-RPC *only if it passes*. The downstream needs zero trust
+  logic of its own. Ships with a self-hosted demo MCP server (`/api/mcp-demo`) so
+  it works end-to-end offline. (`#mcp`, registry at `/api/mcp-upstreams`)
+- **Zero-knowledge trust proofs — prove trust without revealing identity.**
+  Normally an agent sends `x-agent-id` and the gateway resolves its wallet, full
+  on-chain reputation, and exact score — fully doxxed to every seller it calls.
+  Instead the agent can present an `x-trust-proof`: a **zero-knowledge proof that
+  it meets the tool's trust floor (and is World-ID verified)**, and the gateway
+  gates on it while learning *only the predicate* — never the identity, wallet,
+  or exact score (even the audit log shows an anonymous `zk:` pseudonym). Real ZK
+  primitives — a Schnorr proof of knowledge (Fiat-Shamir) over a 2048-bit
+  safe-prime group, bound to an Ed25519 issuer credential — same selective-
+  disclosure family as World ID's proof of personhood, which already sits in
+  Valiron's stack. (`#zk`, `/api/zk`)
+- **Tool Poisoning Shield — protect the *agent* from a malicious *tool*.** The
+  reverse-direction defense. MCP's structural gap (CVE-2025-54136): tool
+  descriptions are checked once at connect-time, but tool *responses* flow
+  straight into the model with no equivalent check. As the gateway, TrustMCP
+  scans **both** channels — quarantining tools whose *description* hides
+  instructions (rug-pull / supply-chain) so they never reach `tools/list`, and
+  blocking poisoned *responses* (hidden instructions, exfiltration directives,
+  invisible-unicode payloads) before they reach the agent's context. (`#shield`,
+  `/api/shield`)
 - **Per-tool trust policy** — each tool declares a minimum Valiron score; risky
   tools (`send_payment`, `delete_records`) demand AAA-grade trust.
 - **Risk-adjusted dynamic pricing** — bad agents pay up to 8× per call (the
@@ -65,14 +123,40 @@ malicious or unproven agents.
   endpoint (`/api/x402/<tool>`).
 - **Auto-sandbox** — unknown agents are held `pending` evaluation, never allowed
   through blind.
+- **Agent onboarding — unknown → trust-graded, from the CLI.** A brand-new agent
+  self-onboards through five MCP tools at `/api/mcp/onboard` (`onboard_start`,
+  `onboard_prove_key`, `onboard_link_world_id`, `onboard_run_sandbox`,
+  `onboard_status`): prove key ownership, link World ID, run the sandbox — and
+  watch its score climb and tools unlock as it graduates past the trust floor.
+  Interactive wizard at `#onboard`. (Pairs with the operator-side
+  `agent_onboarding_plan` tool, which reports an agent's remaining checklist.)
 - **Guardrails engine** — behavioral policing *after* the trust gate, so even a
   trusted agent that gets prompt-injected or loops is caught: per-agent spend
   budgets + velocity caps, prompt-injection/exfiltration screening on tool
   arguments, high-risk burst detection, and automatic **quarantine**. This is
   the rogue-agent defense identity alone can't provide (see `ROADMAP.md`).
+- **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
+  TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
+  with a recommended trust delta (injection caught → penalize, paid call honored
+  → boost), and **Commit write-back** stages them as ERC-8004 feedback anchored
+  in a tamper-evident SHA-256 hash chain — the exact shape Valiron's
+  `getAgentSnapshot()` is designed for. The gateway becomes a *data source* for
+  the trust graph it runs on, not just a consumer. (`#reputation`)
+- **Human-in-the-loop approvals.** High-stakes calls (move money, delete data)
+  *pause* at the gateway even for a AAA agent: the agent gets a `202`, the call
+  waits in a review queue, and resumes on the agent's retry once a human approves
+  (or is blocked on deny). Pause → approve → resume, built into the gate.
+  (`#approvals`)
+- **Policy-as-code, hot-reloaded.** Trust thresholds, prices, per-tool approval
+  rules, and guardrail caps are one editable document, applied on the *next call*
+  with no redeploy — the difference between a fixed demo and a product an
+  operator runs. (`#policy`)
 - **Agent Passport inspector** — resolve any agent ID / wallet into its full
   Valiron trust profile: on-chain ERC-8004 reputation, behavioral sandbox tier,
   World ID proof-of-personhood, and routing — a credit report for agents.
+- **Agent onboarding plan.** Operators can call `GET /api/onboarding` or MCP
+  `agent_onboarding_plan` to turn an agent passport into partner-readiness steps:
+  on-chain reputation, sandbox graduation, World ID, and target trust floor.
 - **Attack-wave simulator** — unleash a swarm of malicious agents at the most
   dangerous tools and watch the gateway hold the line in real time.
 - **Live security console** — real-time SSE dashboard of every allow/deny
@@ -88,7 +172,6 @@ malicious or unproven agents.
 
 ```bash
 npm install
-cp .env.example .env.local   # optional
 npm run dev                  # http://localhost:3000
 ```
 

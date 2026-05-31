@@ -1,3 +1,4 @@
+import { getGuardrailPolicy } from "./policy";
 import type { RiskLevel } from "./types";
 
 /**
@@ -45,18 +46,22 @@ function store(): GuardStore {
   return g.__trustmcpGuard;
 }
 
-export const POLICY = {
-  /** Cumulative spend cap per agent (USD) before hard-block. */
-  budgetUsd: 1.0,
-  /** Max spend within the rolling window (USD). */
-  velocityUsd: 0.4,
-  velocityWindowMs: 60_000,
-  /** Max RED-risk calls within the burst window before quarantine. */
-  burstMax: 4,
-  burstWindowMs: 60_000,
-  /** How long a misbehaving agent stays quarantined. */
-  quarantineMs: 5 * 60_000,
-};
+/** Rolling-window widths are fixed; the caps come from hot-editable policy. */
+const VELOCITY_WINDOW_MS = 60_000;
+const BURST_WINDOW_MS = 60_000;
+
+/** Effective guardrail thresholds, resolved fresh from policy-as-code per call. */
+function policy() {
+  const p = getGuardrailPolicy();
+  return {
+    budgetUsd: p.budgetUsd,
+    velocityUsd: p.velocityUsd,
+    velocityWindowMs: VELOCITY_WINDOW_MS,
+    burstMax: p.burstMax,
+    burstWindowMs: BURST_WINDOW_MS,
+    quarantineMs: p.quarantineMinutes * 60_000,
+  };
+}
 
 /** Patterns that indicate prompt injection / exfiltration / destructive intent. */
 const INJECTION_PATTERNS: { re: RegExp; label: string }[] = [
@@ -123,6 +128,7 @@ export function checkGuardrails(
   args: Record<string, unknown>,
 ): GuardResult {
   const now = Date.now();
+  const P = policy();
   const a = getAgent(agentId);
 
   // 0. Already quarantined?
@@ -134,40 +140,40 @@ export function checkGuardrails(
   // 1. Injection / exfiltration screening (applies to every agent, every tier).
   const scan = screenArguments(args);
   if (scan.flagged) {
-    a.quarantinedUntil = now + POLICY.quarantineMs;
+    a.quarantinedUntil = now + P.quarantineMs;
     const v = recordViolation(agentId, tool, "injection", `Blocked ${scan.label} payload; agent quarantined`);
     return { allow: false, type: "injection", message: v.message };
   }
 
   // 2. Cumulative budget cap.
-  if (a.spend + price > POLICY.budgetUsd) {
+  if (a.spend + price > P.budgetUsd) {
     const v = recordViolation(
       agentId,
       tool,
       "budget",
-      `Budget cap $${POLICY.budgetUsd.toFixed(2)} would be exceeded (spent $${a.spend.toFixed(3)})`,
+      `Budget cap $${P.budgetUsd.toFixed(2)} would be exceeded (spent $${a.spend.toFixed(3)})`,
     );
     return { allow: false, type: "budget", message: v.message };
   }
 
   // 3. Spend velocity within rolling window.
-  a.spendWindow = a.spendWindow.filter((e) => now - e.ts < POLICY.velocityWindowMs);
+  a.spendWindow = a.spendWindow.filter((e) => now - e.ts < P.velocityWindowMs);
   const windowSpend = a.spendWindow.reduce((s, e) => s + e.amount, 0);
-  if (windowSpend + price > POLICY.velocityUsd) {
+  if (windowSpend + price > P.velocityUsd) {
     const v = recordViolation(
       agentId,
       tool,
       "velocity",
-      `Spend velocity > $${POLICY.velocityUsd.toFixed(2)}/min — throttled`,
+      `Spend velocity > $${P.velocityUsd.toFixed(2)}/min — throttled`,
     );
     return { allow: false, type: "velocity", message: v.message };
   }
 
   // 4. Burst of dangerous calls -> quarantine.
   if (risk === "RED") {
-    a.dangerTimes = a.dangerTimes.filter((t) => now - t < POLICY.burstWindowMs);
-    if (a.dangerTimes.length + 1 > POLICY.burstMax) {
-      a.quarantinedUntil = now + POLICY.quarantineMs;
+    a.dangerTimes = a.dangerTimes.filter((t) => now - t < P.burstWindowMs);
+    if (a.dangerTimes.length + 1 > P.burstMax) {
+      a.quarantinedUntil = now + P.quarantineMs;
       const v = recordViolation(
         agentId,
         tool,
@@ -191,7 +197,7 @@ export function recordSpend(agentId: string, price: number): void {
 }
 
 export interface GuardrailsSnapshot {
-  policy: typeof POLICY;
+  policy: ReturnType<typeof policy>;
   agents: {
     agentId: string;
     spend: number;
@@ -205,17 +211,18 @@ export interface GuardrailsSnapshot {
 export function guardrailsSnapshot(): GuardrailsSnapshot {
   const s = store();
   const now = Date.now();
+  const P = policy();
   const agents = [...s.agents.entries()]
     .map(([agentId, a]) => ({
       agentId,
       spend: Math.round(a.spend * 1000) / 1000,
-      budgetPct: Math.min(100, Math.round((a.spend / POLICY.budgetUsd) * 100)),
+      budgetPct: Math.min(100, Math.round((a.spend / P.budgetUsd) * 100)),
       violations: a.violations,
       quarantined: a.quarantinedUntil > now,
     }))
     .sort((x, y) => y.spend - x.spend)
     .slice(0, 20);
-  return { policy: POLICY, agents, alerts: s.alerts.slice(0, 40) };
+  return { policy: P, agents, alerts: s.alerts.slice(0, 40) };
 }
 
 export function resetGuardrails(): void {

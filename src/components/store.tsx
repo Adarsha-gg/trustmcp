@@ -18,7 +18,7 @@ export type Decision = {
   route: string;
   price: number;
   reasons: string[];
-  source: "live" | "mock";
+  source: "live" | "mock" | "zk";
   payment?: { state: "required" | "settled"; amount: number; network: string; asset: string; txHash?: string };
 };
 
@@ -43,6 +43,72 @@ export type GuardrailsSnapshot = {
   policy: { budgetUsd: number; velocityUsd: number; velocityWindowMs: number; burstMax: number; burstWindowMs: number; quarantineMs: number };
   agents: { agentId: string; spend: number; budgetPct: number; violations: number; quarantined: boolean }[];
   alerts: { id: string; ts: number; agentId: string; tool: string; type: string; message: string }[];
+};
+
+export type ApprovalRequest = {
+  id: string; key: string; ts: number; agentId: string; tool: string;
+  amountUsd: number | null; argsPreview: string; reason: string;
+  status: "pending" | "approved" | "denied"; resolvedAt?: number;
+};
+export type ApprovalsSnapshot = { pending: ApprovalRequest[]; resolved: ApprovalRequest[]; thresholdUsd: number };
+
+export type ToolPolicy = { minScore: number; basePrice: number; requiresApproval: boolean | null };
+export type PolicyDoc = {
+  tools: Record<string, ToolPolicy>;
+  guardrails: { budgetUsd: number; velocityUsd: number; burstMax: number; quarantineMinutes: number };
+  approvalThresholdUsd: number;
+};
+export type PolicyState = { policy: PolicyDoc; tools: { name: string; risk: string; description: string }[] };
+export type PolicyPatch = {
+  tools?: Record<string, Partial<ToolPolicy>>;
+  guardrails?: Partial<PolicyDoc["guardrails"]>;
+  approvalThresholdUsd?: number;
+};
+
+export type McpUpstream = {
+  id: string; name: string; url: string; minScore: number; pricePerCall: number;
+  risk: string; builtin: boolean; reachable: boolean;
+  tools: { name: string; description: string }[];
+};
+export type McpUpstreamsSnapshot = { upstreams: McpUpstream[] };
+
+export type ZkInfo = { issuerPublicKey: string; selfTest: { proveVerify: boolean; tamperRejected: boolean; wrongTierRejected: boolean } };
+export type ZkProofResult = {
+  proof: string; ctx: string;
+  revealed: { tierBand: string; worldId: boolean; commitment: string };
+  hidden: { agentId: string; wallet: string; exactScore: number; onchainReputation: string };
+  proofBytes: number;
+};
+
+export type OnboardView = {
+  handle: string; wallet: string | null; score: number; tier: string; graduated: boolean;
+  steps: { keyProven: boolean; worldIdLinked: boolean; sandboxRan: boolean };
+  nonce: string;
+  checklist: { step: string; done: boolean; tool: string }[];
+  reach: { reachable: string[]; locked: { tool: string; needs: number }[] };
+};
+export type OnboardResult = { ok?: boolean; error?: string; view?: OnboardView } & Partial<OnboardView>;
+
+export type PoisonHit = { kind: string; label: string; snippet: string };
+export type PoisonEvent = { id: string; ts: number; channel: "response" | "description"; source: string; agentId?: string; hits: PoisonHit[] };
+export type ShieldSnapshot = {
+  scannedResponses: number; scannedDescriptions: number; blocked: number;
+  quarantinedTools: string[]; events: PoisonEvent[];
+};
+export type NewMcpUpstream = { id: string; name: string; url: string; minScore: number; risk: string };
+
+export type Verdict = "BOOST" | "PENALIZE" | "WATCH" | "NEUTRAL";
+export type ReputationSnapshot = {
+  chainHead: string;
+  committed: number;
+  pendingSignals: number;
+  agents: { agentId: string; delta: number; good: number; bad: number; pending: number; verdict: Verdict; suggestedScore: number }[];
+  signals: { id: string; ts: number; agentId: string; tool: string; kind: string; delta: number; note: string }[];
+  writeback: {
+    id: string; agentId: string; delta: number; signals: number; verdict: Verdict;
+    feedback: { agentId: string; score: number; tag: string; uri: string };
+    snapshotHash: string; previousHash: string; committedAt: number;
+  }[];
 };
 
 type Stats = { calls: number; allowed: number; blocked: number; paid: number; revenue: number };
@@ -70,6 +136,12 @@ export interface GatewayStore {
   connected: boolean;
   streaming: boolean;
   guardrails: GuardrailsSnapshot | null;
+  reputation: ReputationSnapshot | null;
+  approvals: ApprovalsSnapshot | null;
+  policy: PolicyState | null;
+  mcpUpstreams: McpUpstreamsSnapshot | null;
+  shield: ShieldSnapshot | null;
+  zk: ZkInfo | null;
   attackBusy: boolean;
   lastAttack: { total: number; allowed: number; blocked: number } | null;
   setStreaming: (b: boolean) => void;
@@ -79,6 +151,23 @@ export interface GatewayStore {
   inspect: (agentId: string) => Promise<AgentPassport | null>;
   refreshGuardrails: () => Promise<void>;
   resetGuardrails: () => Promise<void>;
+  refreshReputation: () => Promise<void>;
+  commitWriteback: () => Promise<number>;
+  refreshApprovals: () => Promise<void>;
+  resolveApproval: (id: string, approve: boolean) => Promise<void>;
+  refreshPolicy: () => Promise<void>;
+  savePolicy: (patch: PolicyPatch) => Promise<void>;
+  resetPolicy: () => Promise<void>;
+  refreshMcpUpstreams: () => Promise<void>;
+  registerMcpUpstream: (input: NewMcpUpstream) => Promise<{ ok: boolean; error?: string }>;
+  removeMcpUpstream: (id: string) => Promise<void>;
+  callProxiedTool: (agentId: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
+  refreshShield: () => Promise<void>;
+  resetShield: () => Promise<void>;
+  refreshZk: () => Promise<void>;
+  generateProof: (agentId: string) => Promise<ZkProofResult | null>;
+  callWithProof: (proof: string, tool: string, args: Record<string, unknown>) => Promise<{ allowed: boolean; tier?: string; denied?: boolean; message?: string; result?: unknown }>;
+  onboardCall: (tool: string, args: Record<string, unknown>) => Promise<OnboardResult>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -119,6 +208,12 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [streaming, setStreaming] = useState(true);
   const [guardrails, setGuardrails] = useState<GuardrailsSnapshot | null>(null);
+  const [reputation, setReputation] = useState<ReputationSnapshot | null>(null);
+  const [approvals, setApprovals] = useState<ApprovalsSnapshot | null>(null);
+  const [policy, setPolicy] = useState<PolicyState | null>(null);
+  const [mcpUpstreams, setMcpUpstreams] = useState<McpUpstreamsSnapshot | null>(null);
+  const [shield, setShield] = useState<ShieldSnapshot | null>(null);
+  const [zk, setZk] = useState<ZkInfo | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastAttack, setLastAttack] = useState<{ total: number; allowed: number; blocked: number } | null>(null);
 
@@ -153,6 +248,182 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshReputation = useCallback(async () => {
+    try {
+      const r = await fetch("/api/reputation");
+      if (r.ok) setReputation(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshApprovals = useCallback(async () => {
+    try {
+      const r = await fetch("/api/approvals");
+      if (r.ok) setApprovals(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resolveApproval = useCallback(async (id: string, approve: boolean) => {
+    try {
+      const r = await fetch("/api/approvals", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action: approve ? "approve" : "deny" }),
+      });
+      if (r.ok) setApprovals(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshPolicy = useCallback(async () => {
+    try {
+      const r = await fetch("/api/policy");
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const savePolicy = useCallback(async (patch: PolicyPatch) => {
+    try {
+      const r = await fetch("/api/policy", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+      });
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resetPolicyAction = useCallback(async () => {
+    try {
+      const r = await fetch("/api/policy", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset" }),
+      });
+      if (r.ok) setPolicy(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshMcpUpstreams = useCallback(async () => {
+    try {
+      const r = await fetch("/api/mcp-upstreams");
+      if (r.ok) setMcpUpstreams(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const registerMcpUpstream = useCallback(async (input: NewMcpUpstream) => {
+    const r = await fetch("/api/mcp-upstreams", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: d.error ?? "Failed to register" };
+    setMcpUpstreams(d);
+    return { ok: true };
+  }, []);
+
+  const removeMcpUpstream = useCallback(async (id: string) => {
+    try {
+      const r = await fetch(`/api/mcp-upstreams?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (r.ok) setMcpUpstreams(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshShield = useCallback(async () => {
+    try {
+      const r = await fetch("/api/shield");
+      if (r.ok) setShield(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const resetShield = useCallback(async () => {
+    try {
+      const r = await fetch("/api/shield", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reset" }) });
+      if (r.ok) setShield(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  // Drive the ungated onboarding MCP endpoint (newcomers have no token yet).
+  const onboardCall = useCallback(async (tool: string, args: Record<string, unknown>): Promise<OnboardResult> => {
+    try {
+      const r = await fetch("/api/mcp/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : { ok: false, error: "no response" };
+    } catch {
+      return { ok: false, error: "request failed" };
+    }
+  }, []);
+
+  const refreshZk = useCallback(async () => {
+    try {
+      const r = await fetch("/api/zk");
+      if (r.ok) setZk(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const generateProof = useCallback(async (agentId: string): Promise<ZkProofResult | null> => {
+    try {
+      const r = await fetch("/api/zk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId }) });
+      if (!r.ok) return null;
+      return (await r.json()) as ZkProofResult;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Call a tool presenting ONLY a ZK proof (no x-agent-id) — the gateway never
+  // learns who the agent is.
+  const callWithProof = useCallback(async (proof: string, tool: string, args: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-trust-proof": proof },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : d;
+    } catch {
+      return { allowed: false, denied: true, message: "request failed" };
+    }
+  }, []);
+
+  // Fire a proxied downstream-MCP tool through TrustMCP's own /api/mcp endpoint,
+  // exercising the full gate -> guardrails -> forward path.
+  const callProxiedTool = useCallback(async (agentId: string, tool: string, args: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-agent-id": agentId },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : d;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     const es = new EventSource("/api/events");
     es.addEventListener("open", () => setConnected(true));
@@ -179,7 +450,13 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     fetch("/api/catalog").then((r) => r.json()).then((d) => { setTools(d.tools ?? []); setAgents(d.agents ?? []); }).catch(() => {});
     loadUpstreams();
     refreshGuardrails();
-  }, [loadConfig, loadUpstreams, refreshGuardrails]);
+    refreshReputation();
+    refreshApprovals();
+    refreshPolicy();
+    refreshMcpUpstreams();
+    refreshShield();
+    refreshZk();
+  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams, refreshShield, refreshZk]);
 
   const setMode = useCallback(async (m: Mode) => {
     setModeState(m);
@@ -223,6 +500,17 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     await fetch("/api/guardrails", { method: "POST" }).catch(() => {});
     await refreshGuardrails();
   }, [refreshGuardrails]);
+
+  const commitWriteback = useCallback(async (): Promise<number> => {
+    try {
+      const r = await fetch("/api/reputation", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      setReputation(d);
+      return typeof d.justCommitted === "number" ? d.justCommitted : 0;
+    } catch {
+      return 0;
+    }
+  }, []);
 
   const addUpstream = useCallback(async (input: NewUpstream) => {
     const res = await fetch("/api/upstreams", {
@@ -298,8 +586,13 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const store: GatewayStore = {
     decisions, stats, upstreams, tools, agents, mode, chain, operator, incident,
-    connected, streaming, guardrails, attackBusy, lastAttack,
+    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, shield, zk, attackBusy, lastAttack,
     setStreaming, setMode, setIncident, gate, inspect, refreshGuardrails, resetGuardrails,
+    refreshReputation, commitWriteback, refreshApprovals, resolveApproval,
+    refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
+    refreshMcpUpstreams, registerMcpUpstream, removeMcpUpstream, callProxiedTool,
+    refreshShield, resetShield,
+    refreshZk, generateProof, callWithProof, onboardCall,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

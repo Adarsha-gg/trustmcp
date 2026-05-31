@@ -1,5 +1,12 @@
 import { NextRequest } from "next/server";
 import { handleToolCall } from "@/lib/gateway";
+import {
+  buildProxiedToolDef,
+  getUpstreamById,
+  isToolQuarantined,
+  listAllProxiedTools,
+  parseProxiedToolName,
+} from "@/lib/mcp-upstreams";
 import { TOOLS } from "@/lib/tools";
 
 export const runtime = "nodejs";
@@ -65,16 +72,26 @@ export async function POST(req: NextRequest) {
     case "ping":
       return ok(id, {});
 
-    case "tools/list":
-      return ok(id, {
-        tools: TOOLS.map((t) => ({
-          name: t.name,
-          description: `${t.description} [trust≥${t.minScore}, risk=${t.risk}${
-            t.basePrice ? `, $${t.basePrice}/call` : ""
-          }]`,
-          inputSchema: t.inputSchema,
-        })),
-      });
+    case "tools/list": {
+      const native = TOOLS.map((t) => ({
+        name: t.name,
+        description: `${t.description} [trust≥${t.minScore}, risk=${t.risk}${
+          t.basePrice ? `, $${t.basePrice}/call` : ""
+        }]`,
+        inputSchema: t.inputSchema,
+      }));
+      // Merge in tools proxied from registered downstream MCP servers, gated by
+      // this gateway and namespaced `<upstream>.<tool>`. Tools whose description
+      // is poisoned are quarantined by the shield and withheld from the agent.
+      const proxied = (await listAllProxiedTools())
+        .filter(({ poisoned }) => !poisoned)
+        .map(({ upstream, tool }) => ({
+          name: `${upstream.id}.${tool.name}`,
+          description: `${tool.description} [via ${upstream.name}, trust≥${upstream.minScore}]`,
+          inputSchema: tool.inputSchema,
+        }));
+      return ok(id, { tools: [...native, ...proxied] });
+    }
 
     case "tools/call": {
       const agentId = agentFromRequest(req, params);
@@ -84,8 +101,31 @@ export async function POST(req: NextRequest) {
 
       const meta = params?._meta as Record<string, unknown> | undefined;
       const payment = req.headers.get("x-payment") ?? (meta?.payment as string | undefined) ?? null;
+      // Zero-knowledge trust proof (privacy-preserving alternative to x-agent-id).
+      const trustProof = req.headers.get("x-trust-proof") ?? (meta?.trustProof as string | undefined) ?? null;
 
-      const outcome = await handleToolCall(agentId, name, args, payment);
+      // Proxied downstream-MCP tool (`<upstream>.<tool>`)? Gate it through the
+      // same pipeline, then forward to the real upstream server over HTTP.
+      const proxied = parseProxiedToolName(name);
+      let outcome;
+      if (proxied) {
+        const upstream = getUpstreamById(proxied.upstreamId);
+        if (!upstream) return err(id, -32601, `Unknown MCP upstream: ${proxied.upstreamId}`);
+        // Poison shield (description channel): scan the catalog on-demand so a
+        // direct call can't bypass a poisoned-description quarantine even if the
+        // agent never fetched tools/list first.
+        await listAllProxiedTools();
+        if (isToolQuarantined(name)) {
+          return ok(id, {
+            isError: true,
+            content: [{ type: "text", text: JSON.stringify({ denied: true, code: 403, message: `Tool "${name}" quarantined by poison shield (poisoned description)` }) }],
+          });
+        }
+        const toolDef = buildProxiedToolDef(upstream, proxied.tool);
+        outcome = await handleToolCall(agentId, toolDef.name, args, payment, toolDef, trustProof);
+      } else {
+        outcome = await handleToolCall(agentId, name, args, payment, undefined, trustProof);
+      }
 
       if (outcome.error) {
         // Surface as a tool result with isError so MCP clients see the denial.

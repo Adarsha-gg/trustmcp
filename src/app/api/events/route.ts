@@ -7,23 +7,32 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const encoder = new TextEncoder();
 
+  let closed = false;
+  let cleanup = () => {};
+
   const stream = new ReadableStream({
     start(controller) {
-      const send = (event: string, data: unknown) => {
-        controller.enqueue(
-          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-        );
+      // Guarded enqueue: once the client disconnects the controller is closed,
+      // and any further enqueue throws. Swallow it and tear down instead of
+      // letting it surface as an uncaughtException.
+      const push = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          cleanup();
+        }
       };
 
-      send("snapshot", recentDecisions(100));
+      const send = (event: string, data: unknown) =>
+        push(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
       const unsubscribe = subscribe((d) => send("decision", d));
+      const heartbeat = setInterval(() => push(": ping\n\n"), 15000);
 
-      const heartbeat = setInterval(() => {
-        controller.enqueue(encoder.encode(": ping\n\n"));
-      }, 15000);
-
-      const close = () => {
+      cleanup = () => {
+        if (closed) return;
+        closed = true;
         clearInterval(heartbeat);
         unsubscribe();
         try {
@@ -33,8 +42,11 @@ export async function GET() {
         }
       };
 
-      // @ts-expect-error - non-standard but supported in node runtime
-      controller.signal?.addEventListener?.("abort", close);
+      send("snapshot", recentDecisions(100));
+    },
+    // Called by the runtime when the client disconnects / cancels the stream.
+    cancel() {
+      cleanup();
     },
   });
 
