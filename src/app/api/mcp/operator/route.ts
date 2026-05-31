@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
+import { buildAuditExport } from "@/lib/audit";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
 import { recentDecisions } from "@/lib/events";
 import { guardrailsSnapshot } from "@/lib/guardrails";
@@ -155,6 +156,12 @@ const TOOLS: OpTool[] = [
       const s = reputationSnapshot();
       return { pendingSignals: s.pendingSignals, committedBatches: s.committed, chainHead: s.chainHead, agents: s.agents.slice(0, 8) };
     },
+  },
+  {
+    name: "export_audit_log",
+    description: "Export recent gateway decisions as a tamper-evident hash chain for audits and disputes.",
+    inputSchema: obj({ limit: num }),
+    run: (a) => buildAuditExport(typeof a.limit === "number" ? a.limit : 100),
   },
   {
     name: "commit_writeback",
