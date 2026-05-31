@@ -25,8 +25,8 @@ export interface TrustResult {
   riskLevel: RiskLevel;
   route: RouteDecision;
   reasons: string[];
-  /** "live" = scored by Valiron API, "mock" = local fallback profile. */
-  source: "live" | "mock";
+  /** "live" = scored by Valiron API, "mock" = local fallback profile, "zk" = zero-knowledge trust proof. */
+  source: "live" | "mock" | "zk";
   pending?: boolean;
 }
 
@@ -97,5 +97,5 @@ export interface Decision {
   route: RouteDecision;
   price: number;
   reasons: string[];
-  source: "live" | "mock";
+  source: "live" | "mock" | "zk";
 }

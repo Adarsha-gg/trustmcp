@@ -101,6 +101,8 @@ export async function POST(req: NextRequest) {
 
       const meta = params?._meta as Record<string, unknown> | undefined;
       const payment = req.headers.get("x-payment") ?? (meta?.payment as string | undefined) ?? null;
+      // Zero-knowledge trust proof (privacy-preserving alternative to x-agent-id).
+      const trustProof = req.headers.get("x-trust-proof") ?? (meta?.trustProof as string | undefined) ?? null;
 
       // Proxied downstream-MCP tool (`<upstream>.<tool>`)? Gate it through the
       // same pipeline, then forward to the real upstream server over HTTP.
@@ -120,9 +122,9 @@ export async function POST(req: NextRequest) {
           });
         }
         const toolDef = buildProxiedToolDef(upstream, proxied.tool);
-        outcome = await handleToolCall(agentId, toolDef.name, args, payment, toolDef);
+        outcome = await handleToolCall(agentId, toolDef.name, args, payment, toolDef, trustProof);
       } else {
-        outcome = await handleToolCall(agentId, name, args, payment);
+        outcome = await handleToolCall(agentId, name, args, payment, undefined, trustProof);
       }
 
       if (outcome.error) {

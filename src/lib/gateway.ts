@@ -6,6 +6,8 @@ import { isReadOnlyAllowed } from "./incident";
 import { isOperatorEnabled, operatorGate } from "./operator";
 import { getToolPolicy } from "./policy";
 import { shieldResponse } from "./poisoning";
+import { riskFromScore, routeFromScore } from "./trust";
+import { bandFloorScore, decodeProof, verifyTrustProof } from "./zk-trust";
 import { dynamicPrice, TOOLS_BY_NAME } from "./tools";
 import { evaluateAgent } from "./trust";
 import type { Decision, ToolDef, TrustResult } from "./types";
@@ -51,11 +53,46 @@ export async function handleToolCall(
   /** When set, gate this tool instead of looking it up — used for proxied
    *  downstream-MCP tools whose `run` forwards to a real upstream server. */
   toolOverride?: ToolDef,
+  /** When set, a zero-knowledge trust proof is verified instead of resolving an
+   *  agent id — the gateway learns only the proven predicate, never identity. */
+  trustProof?: string | null,
 ): Promise<GateOutcome> {
   const tool = toolOverride ?? TOOLS_BY_NAME.get(toolName);
 
   if (!tool) {
     return { error: { code: -32601, message: `Unknown tool: ${toolName}` } } as GateOutcome;
+  }
+
+  // Effective rules from policy-as-code (hot-editable), falling back to the
+  // tool's declared defaults (so proxied tools without a policy entry still gate).
+  const pol = getToolPolicy(toolName, { minScore: tool.minScore, basePrice: tool.basePrice });
+
+  // Zero-knowledge trust proof: an agent may prove "trust ≥ this tool's floor
+  // (and World-ID verified)" instead of sending x-agent-id. The gateway verifies
+  // the proof and learns only the predicate — never the identity, wallet, or
+  // exact score. A valid proof yields an identity-free pseudonym for guardrails.
+  let zkTrust: TrustResult | null = null;
+  if (trustProof) {
+    const decoded = decodeProof(trustProof);
+    const v = decoded ? verifyTrustProof(decoded, pol.minScore) : { ok: false, reason: "malformed proof" };
+    if (!v.ok || !decoded) {
+      const decision: Decision = {
+        id: decisionId(), ts: Date.now(), agentId: "zk-anon", tool: toolName,
+        allow: false, blockedBy: "trust-gate", score: 0, tier: "C", riskLevel: "RED",
+        route: "sandbox_only", price: 0,
+        reasons: [`ZK trust proof rejected — ${v.reason ?? "invalid proof"}`], source: "zk",
+      };
+      recordDecision(decision);
+      return { decision, error: { code: 403, message: `ZK proof rejected: ${v.reason ?? "invalid"}` } };
+    }
+    const floor = bandFloorScore(v.band!);
+    agentId = v.pseudonym!;
+    zkTrust = {
+      agentId, allow: true, score: floor, tier: v.band!,
+      riskLevel: riskFromScore(floor), route: routeFromScore(floor),
+      reasons: [`ZK proof verified — tier ≥ ${v.band}${v.worldId ? " · World ID ✓" : ""}; identity withheld`],
+      source: "zk",
+    };
   }
 
   if (!agentId) {
@@ -98,12 +135,12 @@ export async function handleToolCall(
     return { decision, error: { code: 503, message: "Gateway fail-closed" } };
   }
 
-  // Effective rules come from policy-as-code (hot-editable), falling back to the
-  // tool's declared defaults (so proxied tools without a policy entry still gate).
-  const pol = getToolPolicy(toolName, { minScore: tool.minScore, basePrice: tool.basePrice });
-
   let trust: TrustResult;
-  if (isOperatorEnabled()) {
+  if (zkTrust) {
+    // Trust already established by the zero-knowledge proof — skip the Valiron
+    // lookup entirely, so the gateway never resolves who this agent is.
+    trust = zkTrust;
+  } else if (isOperatorEnabled()) {
     // Real Valiron operator gate — also logs billable usage to the dashboard.
     const og = await operatorGate(agentId, {
       pricePerCall: pol.basePrice,

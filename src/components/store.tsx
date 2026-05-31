@@ -72,6 +72,14 @@ export type McpUpstream = {
 };
 export type McpUpstreamsSnapshot = { upstreams: McpUpstream[] };
 
+export type ZkInfo = { issuerPublicKey: string; selfTest: { proveVerify: boolean; tamperRejected: boolean; wrongTierRejected: boolean } };
+export type ZkProofResult = {
+  proof: string; ctx: string;
+  revealed: { tierBand: string; worldId: boolean; commitment: string };
+  hidden: { agentId: string; wallet: string; exactScore: number; onchainReputation: string };
+  proofBytes: number;
+};
+
 export type PoisonHit = { kind: string; label: string; snippet: string };
 export type PoisonEvent = { id: string; ts: number; channel: "response" | "description"; source: string; agentId?: string; hits: PoisonHit[] };
 export type ShieldSnapshot = {
@@ -124,6 +132,7 @@ export interface GatewayStore {
   policy: PolicyState | null;
   mcpUpstreams: McpUpstreamsSnapshot | null;
   shield: ShieldSnapshot | null;
+  zk: ZkInfo | null;
   attackBusy: boolean;
   lastAttack: { total: number; allowed: number; blocked: number } | null;
   setStreaming: (b: boolean) => void;
@@ -146,6 +155,9 @@ export interface GatewayStore {
   callProxiedTool: (agentId: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
   refreshShield: () => Promise<void>;
   resetShield: () => Promise<void>;
+  refreshZk: () => Promise<void>;
+  generateProof: (agentId: string) => Promise<ZkProofResult | null>;
+  callWithProof: (proof: string, tool: string, args: Record<string, unknown>) => Promise<{ allowed: boolean; tier?: string; denied?: boolean; message?: string; result?: unknown }>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -191,6 +203,7 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
   const [policy, setPolicy] = useState<PolicyState | null>(null);
   const [mcpUpstreams, setMcpUpstreams] = useState<McpUpstreamsSnapshot | null>(null);
   const [shield, setShield] = useState<ShieldSnapshot | null>(null);
+  const [zk, setZk] = useState<ZkInfo | null>(null);
   const [attackBusy, setAttackBusy] = useState(false);
   const [lastAttack, setLastAttack] = useState<{ total: number; allowed: number; blocked: number } | null>(null);
 
@@ -332,6 +345,42 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const refreshZk = useCallback(async () => {
+    try {
+      const r = await fetch("/api/zk");
+      if (r.ok) setZk(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const generateProof = useCallback(async (agentId: string): Promise<ZkProofResult | null> => {
+    try {
+      const r = await fetch("/api/zk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId }) });
+      if (!r.ok) return null;
+      return (await r.json()) as ZkProofResult;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Call a tool presenting ONLY a ZK proof (no x-agent-id) — the gateway never
+  // learns who the agent is.
+  const callWithProof = useCallback(async (proof: string, tool: string, args: Record<string, unknown>) => {
+    try {
+      const r = await fetch("/api/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-trust-proof": proof },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : d;
+    } catch {
+      return { allowed: false, denied: true, message: "request failed" };
+    }
+  }, []);
+
   // Fire a proxied downstream-MCP tool through TrustMCP's own /api/mcp endpoint,
   // exercising the full gate -> guardrails -> forward path.
   const callProxiedTool = useCallback(async (agentId: string, tool: string, args: Record<string, unknown>) => {
@@ -380,7 +429,8 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     refreshPolicy();
     refreshMcpUpstreams();
     refreshShield();
-  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams, refreshShield]);
+    refreshZk();
+  }, [loadConfig, loadUpstreams, refreshGuardrails, refreshReputation, refreshApprovals, refreshPolicy, refreshMcpUpstreams, refreshShield, refreshZk]);
 
   const setMode = useCallback(async (m: Mode) => {
     setModeState(m);
@@ -510,12 +560,13 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const store: GatewayStore = {
     decisions, stats, upstreams, tools, agents, mode, chain, operator, incident,
-    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, shield, attackBusy, lastAttack,
+    connected, streaming, guardrails, reputation, approvals, policy, mcpUpstreams, shield, zk, attackBusy, lastAttack,
     setStreaming, setMode, setIncident, gate, inspect, refreshGuardrails, resetGuardrails,
     refreshReputation, commitWriteback, refreshApprovals, resolveApproval,
     refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
     refreshMcpUpstreams, registerMcpUpstream, removeMcpUpstream, callProxiedTool,
     refreshShield, resetShield,
+    refreshZk, generateProof, callWithProof,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
