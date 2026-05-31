@@ -141,9 +141,9 @@ malicious or unproven agents.
   (or is blocked on deny). Pause → approve → resume, built into the gate.
   (`#approvals`)
 - **Policy-as-code, hot-reloaded.** Trust thresholds, prices, per-tool approval
-  rules, and guardrail caps are one editable document, applied on the *next call*
-  with no redeploy — the difference between a fixed demo and a product an
-  operator runs. (`#policy`)
+  rules, and guardrail caps are seeded from checked-in `trustmcp.policy.ts` and
+  can be edited live, applied on the *next call* with no redeploy — the
+  difference between a fixed demo and a product an operator runs. (`#policy`)
 - **Agent Passport inspector** — resolve any agent ID / wallet into its full
   Valiron trust profile: on-chain ERC-8004 reputation, behavioral sandbox tier,
   World ID proof-of-personhood, and routing — a credit report for agents.

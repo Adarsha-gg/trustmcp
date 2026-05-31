@@ -1,3 +1,4 @@
+import CHECKED_IN_POLICY from "../../trustmcp.policy";
 import { TOOLS } from "./tools";
 
 /**
@@ -33,13 +34,18 @@ export interface PolicyDoc {
 
 function defaults(): PolicyDoc {
   const tools: Record<string, ToolPolicy> = {};
+  const checkedIn: PolicyDoc = CHECKED_IN_POLICY;
   for (const t of TOOLS) {
-    tools[t.name] = { minScore: t.minScore, basePrice: t.basePrice, requiresApproval: null };
+    tools[t.name] = checkedIn.tools[t.name] ?? {
+      minScore: t.minScore,
+      basePrice: t.basePrice,
+      requiresApproval: null,
+    };
   }
   return {
     tools,
-    guardrails: { budgetUsd: 1.0, velocityUsd: 0.4, burstMax: 4, quarantineMinutes: 5 },
-    approvalThresholdUsd: 10,
+    guardrails: { ...checkedIn.guardrails },
+    approvalThresholdUsd: checkedIn.approvalThresholdUsd,
   };
 }
 
