@@ -9,6 +9,8 @@ If you are reviewing this cold, start here:
 - [Hackathon pitch](HACKATHON_PITCH.md) — what to say, what to demo, what is real
 - [How it works](HOW_IT_WORKS.md) — plain-English architecture and local curl commands
 - [Demo script](DEMO.md) — 120-second video script and backup terminal path
+- [Architecture index](ARCHITECTURE.md) — runtime flows, key files, and validation
+- [Next work](NEXT_WORK.md) — current PR stack and efficient handoff notes
 
 The core idea: **Valiron tells you who the agent is. TrustMCP decides what that
 agent can do right now, at runtime, before each MCP tool call.**
