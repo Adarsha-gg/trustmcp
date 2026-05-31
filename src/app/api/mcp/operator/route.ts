@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
+import { spendAnalytics } from "@/lib/analytics";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
 import { recentDecisions } from "@/lib/events";
 import { guardrailsSnapshot } from "@/lib/guardrails";
@@ -164,6 +165,12 @@ const TOOLS: OpTool[] = [
       const s = guardrailsSnapshot();
       return { policy: s.policy, agents: s.agents.slice(0, 8), recentAlerts: s.alerts.slice(0, 6) };
     },
+  },
+  {
+    name: "spend_analytics",
+    description: "Revenue, quoted spend, top agents/tools, monthly projections, and alert flags from recent decisions.",
+    inputSchema: obj({ limit: num }),
+    run: (a) => spendAnalytics(typeof a.limit === "number" ? a.limit : 200),
   },
   {
     name: "shield_status",
