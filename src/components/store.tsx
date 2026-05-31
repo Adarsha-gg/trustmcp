@@ -80,6 +80,15 @@ export type ZkProofResult = {
   proofBytes: number;
 };
 
+export type OnboardView = {
+  handle: string; wallet: string | null; score: number; tier: string; graduated: boolean;
+  steps: { keyProven: boolean; worldIdLinked: boolean; sandboxRan: boolean };
+  nonce: string;
+  checklist: { step: string; done: boolean; tool: string }[];
+  reach: { reachable: string[]; locked: { tool: string; needs: number }[] };
+};
+export type OnboardResult = { ok?: boolean; error?: string; view?: OnboardView } & Partial<OnboardView>;
+
 export type PoisonHit = { kind: string; label: string; snippet: string };
 export type PoisonEvent = { id: string; ts: number; channel: "response" | "description"; source: string; agentId?: string; hits: PoisonHit[] };
 export type ShieldSnapshot = {
@@ -158,6 +167,7 @@ export interface GatewayStore {
   refreshZk: () => Promise<void>;
   generateProof: (agentId: string) => Promise<ZkProofResult | null>;
   callWithProof: (proof: string, tool: string, args: Record<string, unknown>) => Promise<{ allowed: boolean; tier?: string; denied?: boolean; message?: string; result?: unknown }>;
+  onboardCall: (tool: string, args: Record<string, unknown>) => Promise<OnboardResult>;
   addUpstream: (input: NewUpstream) => Promise<{ ok: boolean; error?: string }>;
   removeUpstream: (id: string) => Promise<void>;
   runSampleTraffic: () => Promise<void>;
@@ -342,6 +352,22 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
       if (r.ok) setShield(await r.json());
     } catch {
       /* ignore */
+    }
+  }, []);
+
+  // Drive the ungated onboarding MCP endpoint (newcomers have no token yet).
+  const onboardCall = useCallback(async (tool: string, args: Record<string, unknown>): Promise<OnboardResult> => {
+    try {
+      const r = await fetch("/api/mcp/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method: "tools/call", params: { name: tool, arguments: args } }),
+      });
+      const d = await r.json().catch(() => ({}));
+      const text = d?.result?.content?.[0]?.text;
+      return text ? JSON.parse(text) : { ok: false, error: "no response" };
+    } catch {
+      return { ok: false, error: "request failed" };
     }
   }, []);
 
@@ -566,7 +592,7 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
     refreshPolicy, savePolicy, resetPolicy: resetPolicyAction,
     refreshMcpUpstreams, registerMcpUpstream, removeMcpUpstream, callProxiedTool,
     refreshShield, resetShield,
-    refreshZk, generateProof, callWithProof,
+    refreshZk, generateProof, callWithProof, onboardCall,
     addUpstream, removeUpstream, runSampleTraffic, runAttackWave,
   };
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

@@ -179,6 +179,11 @@ Same spine, with these additions:
   to the low-trust agent and click again — blocked at the gate, the downstream is
   never touched. Then say: *"point this at any real MCP server — GitHub, Slack —
   and it's instantly protected, zero code on their side."*
+- **Agent onboarding** (`#onboard`): type a new handle → "Start onboarding" → run
+  the three steps. Watch the score climb past the graduation floor (65) and tools
+  light up green. Say: *"a newcomer goes from unknown to trust-graded without
+  ever leaving the CLI — five MCP tools, and you can see exactly which tools each
+  trust level unlocks."*
 - **Operate from the CLI** (`#cli`): show the one-line `claude mcp add` for the
   operator console. Say: *"you never open this dashboard — you add TrustMCP to
   Claude or Cursor and just talk to it: register an API, approve a payment, flip

@@ -39,7 +39,8 @@ export function Header() {
             ))}
           </div>
           <a className="btn btn-ghost btn-sm hide-sm" href="#cli">CLI</a>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#zk">ZK Proofs</a>
+          <a className="btn btn-ghost btn-sm hide-sm" href="#onboard">Onboard</a>
+          <a className="btn btn-ghost btn-sm hide-md" href="#zk">ZK Proofs</a>
           <a className="btn btn-ghost btn-sm hide-md" href="#guardrails">Guardrails</a>
           <a className="btn btn-ghost btn-sm hide-sm" href="#approvals">Approvals</a>
           <a className="btn btn-ghost btn-sm hide-sm" href="#reputation">Write-back</a>

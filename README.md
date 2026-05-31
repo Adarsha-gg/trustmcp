@@ -123,6 +123,13 @@ malicious or unproven agents.
   endpoint (`/api/x402/<tool>`).
 - **Auto-sandbox** — unknown agents are held `pending` evaluation, never allowed
   through blind.
+- **Agent onboarding — unknown → trust-graded, from the CLI.** A brand-new agent
+  self-onboards through five MCP tools at `/api/mcp/onboard` (`onboard_start`,
+  `onboard_prove_key`, `onboard_link_world_id`, `onboard_run_sandbox`,
+  `onboard_status`): prove key ownership, link World ID, run the sandbox — and
+  watch its score climb and tools unlock as it graduates past the trust floor.
+  Interactive wizard at `#onboard`. (Pairs with the operator-side
+  `agent_onboarding_plan` tool, which reports an agent's remaining checklist.)
 - **Guardrails engine** — behavioral policing *after* the trust gate, so even a
   trusted agent that gets prompt-injected or loops is caught: per-agent spend
   budgets + velocity caps, prompt-injection/exfiltration screening on tool
