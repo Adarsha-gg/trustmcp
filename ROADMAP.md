@@ -100,8 +100,10 @@ starts misbehaving is automatically quarantined.
     Express/Fastify/Next/Hono API gets Trust + Guardrails in one line.
 11. **Agent identity onboarding flow** — guided World ID + Icebreaker linking so
     your *own* agents boost their trust score before calling partners.
-12. **Replay & simulation lab** — record real traffic, replay against new
+12. ✅ **Replay & simulation lab** — record real traffic, replay against new
     policies to see what *would* have been blocked before you ship a rule.
+    `POST /api/replay` and operator MCP `simulate_policy_replay` compare recent
+    decisions against a proposed policy patch without mutating live policy.
 13. **Rate-limit & quota tiers** — per-tier request quotas (AAA gets more) with
     Retry-After + 429 semantics that match what Valiron's sandbox rewards.
 14. ~~**Kill switch / attack mode**~~ ✅ UI + runtime toggle (`fail_closed` / `read_only` via `/api/config`) + attack wave button.
