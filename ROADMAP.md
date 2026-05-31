@@ -96,8 +96,10 @@ starts misbehaving is automatically quarantined.
    args entropy) with drift detection, beyond static thresholds.
 8. **Multi-tenant operator console** — teams, multiple gateways, per-environment
    keys, role-based access, and usage/cost dashboards per project.
-9. **Spend analytics & alerts** — budget burn-down charts, anomaly alerts via
-   email/Slack, projected monthly cost per agent, top-spender leaderboard.
+9. ✅ **Spend analytics & alerts** — operator API/MCP now reports settled
+   revenue, quoted spend, projected monthly run rates, top agents/tools, and
+   high-block-rate alerts. Next: budget burn-down charts and anomaly alerts via
+   email/Slack.
 10. **SDK / drop-in middleware package** — publish `@trustmcp/guard` so any
     Express/Fastify/Next/Hono API gets Trust + Guardrails in one line.
 11. ✅ **Agent identity onboarding flow** — operator API/MCP now turns an agent

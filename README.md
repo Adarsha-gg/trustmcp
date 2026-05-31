@@ -136,6 +136,9 @@ malicious or unproven agents.
   arguments, per-tier request quotas with `Retry-After` metadata, high-risk
   burst detection, and automatic **quarantine**. This is the rogue-agent defense
   identity alone can't provide (see `ROADMAP.md`).
+- **Spend analytics & alerts.** Operators can query `GET /api/analytics` or the
+  `spend_analytics` operator MCP tool for settled revenue, quoted spend, top
+  agents/tools, monthly run-rate projections, and high-block-rate alerts.
 - **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
   TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
   with a recommended trust delta (injection caught → penalize, paid call honored

@@ -1,4 +1,5 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
+import { spendAnalytics } from "@/lib/analytics";
 import { buildAuditExport } from "@/lib/audit";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
 import { recentDecisions } from "@/lib/events";
@@ -192,6 +193,12 @@ const TOOLS: OpTool[] = [
       limit: num,
     }, ["patch"]),
     run: (a) => replayPolicyPatch((a.patch ?? {}) as PolicyPatch, typeof a.limit === "number" ? a.limit : 100),
+  },
+  {
+    name: "spend_analytics",
+    description: "Revenue, quoted spend, top agents/tools, monthly projections, and alert flags from recent decisions.",
+    inputSchema: obj({ limit: num }),
+    run: (a) => spendAnalytics(typeof a.limit === "number" ? a.limit : 200),
   },
   {
     name: "shield_status",
