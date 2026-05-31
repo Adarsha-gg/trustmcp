@@ -80,6 +80,18 @@ function mergePolicy(base: PolicyDoc, patch: PolicyPatch): PolicyDoc {
       velocityUsd: g.velocityUsd !== undefined ? clamp(g.velocityUsd, 0.01, 1000) : cur.velocityUsd,
       burstMax: g.burstMax !== undefined ? clamp(Math.round(g.burstMax), 1, 100) : cur.burstMax,
       quarantineMinutes: g.quarantineMinutes !== undefined ? clamp(g.quarantineMinutes, 1, 120) : cur.quarantineMinutes,
+      quotaWindowMinutes: g.quotaWindowMinutes !== undefined ? clamp(Math.round(g.quotaWindowMinutes), 1, 120) : cur.quotaWindowMinutes,
+      tierQuotas: g.tierQuotas !== undefined
+        ? {
+            ...(cur.tierQuotas ?? {}),
+            ...Object.fromEntries(
+              Object.entries(g.tierQuotas).map(([tier, max]) => [
+                tier,
+                typeof max === "number" ? clamp(Math.round(max), 1, 10000) : max,
+              ]),
+            ),
+          }
+        : cur.tierQuotas,
     };
   }
 
