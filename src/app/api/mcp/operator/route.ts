@@ -6,6 +6,7 @@ import {
   registerUpstream as registerMcpUpstream,
   listUpstreams as listMcpUpstreams,
 } from "@/lib/mcp-upstreams";
+import { buildOnboardingPlan } from "@/lib/onboarding";
 import { requireOperator } from "@/lib/operator-auth";
 import { shieldSnapshot } from "@/lib/poisoning";
 import { commitWriteback, reputationSnapshot } from "@/lib/reputation";
@@ -79,6 +80,12 @@ const TOOLS: OpTool[] = [
     description: "Resolve an agent id/wallet into its full Valiron trust passport (score, tier, signals).",
     inputSchema: obj({ agentId: str }, ["agentId"]),
     run: (a) => inspectAgent(String(a.agentId)),
+  },
+  {
+    name: "agent_onboarding_plan",
+    description: "Turn an agent trust passport into concrete steps for reaching a partner-ready trust floor.",
+    inputSchema: obj({ agentId: str, targetScore: num }, ["agentId"]),
+    run: (a) => buildOnboardingPlan(String(a.agentId), typeof a.targetScore === "number" ? a.targetScore : 80),
   },
   {
     name: "list_upstreams",

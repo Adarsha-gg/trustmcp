@@ -98,8 +98,10 @@ starts misbehaving is automatically quarantined.
    email/Slack, projected monthly cost per agent, top-spender leaderboard.
 10. **SDK / drop-in middleware package** — publish `@trustmcp/guard` so any
     Express/Fastify/Next/Hono API gets Trust + Guardrails in one line.
-11. **Agent identity onboarding flow** — guided World ID + Icebreaker linking so
-    your *own* agents boost their trust score before calling partners.
+11. ✅ **Agent identity onboarding flow** — operator API/MCP now turns an agent
+    passport into concrete readiness steps for on-chain reputation, sandbox
+    graduation, World ID, and partner trust floors. Next: guided Icebreaker
+    linking and wallet UX.
 12. **Replay & simulation lab** — record real traffic, replay against new
     policies to see what *would* have been blocked before you ship a rule.
 13. **Rate-limit & quota tiers** — per-tier request quotas (AAA gets more) with

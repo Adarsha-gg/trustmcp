@@ -147,6 +147,9 @@ malicious or unproven agents.
 - **Agent Passport inspector** — resolve any agent ID / wallet into its full
   Valiron trust profile: on-chain ERC-8004 reputation, behavioral sandbox tier,
   World ID proof-of-personhood, and routing — a credit report for agents.
+- **Agent onboarding plan.** Operators can call `GET /api/onboarding` or MCP
+  `agent_onboarding_plan` to turn an agent passport into partner-readiness steps:
+  on-chain reputation, sandbox graduation, World ID, and target trust floor.
 - **Attack-wave simulator** — unleash a swarm of malicious agents at the most
   dangerous tools and watch the gateway hold the line in real time.
 - **Live security console** — real-time SSE dashboard of every allow/deny
