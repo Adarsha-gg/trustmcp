@@ -2,6 +2,17 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Adarsha-gg/trustmcp)
 
+## Judge Path
+
+If you are reviewing this cold, start here:
+
+- [Hackathon pitch](HACKATHON_PITCH.md) — what to say, what to demo, what is real
+- [How it works](HOW_IT_WORKS.md) — plain-English architecture and local curl commands
+- [Demo script](DEMO.md) — 120-second video script and backup terminal path
+
+The core idea: **Valiron tells you who the agent is. TrustMCP decides what that
+agent can do right now, at runtime, before each MCP tool call.**
+
 > **One-click deploy** spins up your own gateway. Then register any HTTPS API in
 > the UI (or `POST /api/upstreams`) and it's instantly trust-gated + x402-priced
 > at `https://<your-deploy>/api/gateway/<id>/<path>`.
@@ -151,7 +162,6 @@ malicious or unproven agents.
 
 ```bash
 npm install
-cp .env.example .env.local   # optional
 npm run dev                  # http://localhost:3000
 ```
 
