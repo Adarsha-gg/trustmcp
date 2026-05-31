@@ -147,6 +147,11 @@ malicious or unproven agents.
   waits in a review queue, and resumes on the agent's retry once a human approves
   (or is blocked on deny). Pause → approve → resume, built into the gate.
   (`#approvals`)
+- **Policy replay lab.** Before applying a live policy change, operators can
+  replay recent gateway decisions against a proposed patch and see newly blocked
+  calls, newly allowed calls, and revenue deltas. Use `POST /api/replay` or the
+  operator MCP tool `simulate_policy_replay` to test trust floors, prices, and
+  approval rules without mutating production policy.
 - **Policy-as-code, hot-reloaded.** Trust thresholds, prices, per-tool approval
   rules, and guardrail caps are one editable document, applied on the *next call*
   with no redeploy — the difference between a fixed demo and a product an

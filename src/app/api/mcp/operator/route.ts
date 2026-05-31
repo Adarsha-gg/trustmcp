@@ -9,6 +9,8 @@ import {
 import { buildOnboardingPlan } from "@/lib/onboarding";
 import { requireOperator } from "@/lib/operator-auth";
 import { shieldSnapshot } from "@/lib/poisoning";
+import type { PolicyPatch } from "@/lib/policy";
+import { replayPolicyPatch } from "@/lib/replay";
 import { commitWriteback, reputationSnapshot } from "@/lib/reputation";
 import { inspectAgent, evaluateAgent } from "@/lib/trust";
 import {
@@ -171,6 +173,18 @@ const TOOLS: OpTool[] = [
       const s = guardrailsSnapshot();
       return { policy: s.policy, agents: s.agents.slice(0, 8), recentAlerts: s.alerts.slice(0, 6) };
     },
+  },
+  {
+    name: "simulate_policy_replay",
+    description: "Replay recent gateway decisions against a proposed policy patch without mutating live policy.",
+    inputSchema: obj({
+      patch: {
+        type: "object",
+        description: "Same shape accepted by /api/policy: tools, guardrails, approvalThresholdUsd.",
+      },
+      limit: num,
+    }, ["patch"]),
+    run: (a) => replayPolicyPatch((a.patch ?? {}) as PolicyPatch, typeof a.limit === "number" ? a.limit : 100),
   },
   {
     name: "shield_status",
