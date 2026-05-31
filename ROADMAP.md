@@ -60,9 +60,12 @@ starts misbehaving is automatically quarantined.
    guardrail caps and approval threshold are one hot-reloaded document, applied
    on the next call with no redeploy. UI editor at `#policy`, API at `/api/policy`.
    *Next: per-agent scopes, allowed hours/geo, a checked-in `trustmcp.policy.ts`.*
-2. **Real MCP transport via official SDK** — adopt `@modelcontextprotocol/sdk`
-   Streamable HTTP + session management so any compliant client/inspector works,
-   and proxy to real downstream MCP tool servers (not just mock executors).
+2. ✅ **Real downstream-MCP passthrough** — register a real MCP server URL; its
+   tools appear in `/api/mcp` namespaced `<upstream>.<tool>` and trust-gated, and
+   a `tools/call` runs the full pipeline then forwards over JSON-RPC. Self-hosted
+   demo server at `/api/mcp-demo`, registry at `/api/mcp-upstreams`, UI at `#mcp`.
+   *Next: adopt `@modelcontextprotocol/sdk` Streamable HTTP + session management
+   so any compliant client/inspector works, and downstream auth pass-through.*
 3. ✅ **Human-in-the-loop approvals** — high-stakes calls (RED tools, or ≥ the
    approval threshold) pause at the gateway; the agent gets a `202`, the call
    waits in the review queue (`#approvals`, `/api/approvals`), and resumes on the

@@ -133,13 +133,27 @@ curl -s -X POST $HOST/api/reputation -H 'content-type: application/json' -d '{}'
 PAY=$(node -e "console.log(Buffer.from(JSON.stringify({amount:1,ts:Date.now()})).toString('base64'))")
 curl -s "$HOST/api/gateway/weather/v1/forecast?latitude=37.77&longitude=-122.42&current=temperature_2m" \
   -H 'x-agent-id: a-tier-research-bot' -H "x-payment: $PAY"
+
+# 6. Real MCP passthrough: a proxied downstream tool, gated then forwarded
+curl -s -X POST $HOST/api/mcp -H 'content-type: application/json' \
+  -H 'x-agent-id: aaa-trusted-agent' \
+  -d '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"demo.sha256","arguments":{"text":"abc"}}}'
+#   low-trust is blocked before the downstream is ever touched:
+curl -s -X POST $HOST/api/mcp -H 'content-type: application/json' \
+  -H 'x-agent-id: low-trust-scraper' \
+  -d '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"demo.echo","arguments":{"text":"x"}}}'
 ```
 
 ---
 
 ## Extended 3-minute live version (if you make finalists)
 
-Same spine, with two additions:
+Same spine, with these additions:
+- **Real MCP passthrough** (`#mcp`): click a `demo.*` tool as the AAA agent — it's
+  gated here and forwarded to a real downstream MCP server over JSON-RPC. Switch
+  to the low-trust agent and click again — blocked at the gate, the downstream is
+  never touched. Then say: *"point this at any real MCP server — GitHub, Slack —
+  and it's instantly protected, zero code on their side."*
 - **Open the mode toggle to `live`** and inspect a real ERC-8004 agent id (e.g.
   `25459`) in the Passport to prove it hits the real Valiron API, not a mock.
 - **Policy demo:** raise `search_web`'s min score to 99 in the Policy editor,

@@ -61,6 +61,13 @@ malicious or unproven agents.
 
 - **MCP-compatible endpoint** (`POST /api/mcp`, JSON-RPC: `initialize`,
   `tools/list`, `tools/call`) — point any MCP client at it.
+- **Real downstream-MCP passthrough — drop-in protection for any MCP server.**
+  Register a real downstream MCP server URL and its tools appear in *this*
+  gateway, namespaced `<upstream>.<tool>` and trust-gated. A `tools/call` runs
+  the full pipeline — trust → guardrails → approval → x402 — then forwards to the
+  real server over JSON-RPC *only if it passes*. The downstream needs zero trust
+  logic of its own. Ships with a self-hosted demo MCP server (`/api/mcp-demo`) so
+  it works end-to-end offline. (`#mcp`, registry at `/api/mcp-upstreams`)
 - **Per-tool trust policy** — each tool declares a minimum Valiron score; risky
   tools (`send_payment`, `delete_records`) demand AAA-grade trust.
 - **Risk-adjusted dynamic pricing** — bad agents pay up to 8× per call (the
