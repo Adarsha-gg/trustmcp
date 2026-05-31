@@ -135,6 +135,10 @@ malicious or unproven agents.
   in a tamper-evident SHA-256 hash chain — the exact shape Valiron's
   `getAgentSnapshot()` is designed for. The gateway becomes a *data source* for
   the trust graph it runs on, not just a consumer. (`#reputation`)
+- **Tamper-evident audit export.** Operators can export recent gateway decisions
+  as a SHA-256 hash chain via `GET /api/audit` or the operator MCP tool
+  `export_audit_log`, giving sellers a portable proof trail for audits,
+  disputes, and incident review.
 - **Human-in-the-loop approvals.** High-stakes calls (move money, delete data)
   *pause* at the gateway even for a AAA agent: the agent gets a `202`, the call
   waits in a review queue, and resumes on the agent's retry once a human approves

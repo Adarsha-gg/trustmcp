@@ -81,9 +81,10 @@ starts misbehaving is automatically quarantined.
    request to Slack/Telegram via Valiron webhook events instead of polling.*
 4. ~~**x402 settlement integration**~~ ✅ done (mock settlement; swap in a real
    facilitator / on-chain settle next). Next: real USDC settlement on Base.
-5. **Audit log + tamper-evident trail** — persist every decision to a database
-   and commit Valiron `getAgentSnapshot()` hash chains on-chain for provable,
-   immutable history (compliance / disputes).
+5. **Audit log + tamper-evident trail** — ✅ operator export now hash-chains
+   recent decisions via `/api/audit` and `export_audit_log`. Next: persist every
+   decision to a database and commit Valiron `getAgentSnapshot()` hash chains
+   on-chain for provable, immutable history (compliance / disputes).
 6. ✅ **Reputation write-back** — runtime behavior at the gateway becomes a
    recommended trust delta per agent, staged as ERC-8004 feedback and anchored in
    a SHA-256 hash chain (the shape `getAgentSnapshot()` expects). UI at
