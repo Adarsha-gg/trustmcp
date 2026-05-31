@@ -78,6 +78,8 @@ export interface Decision {
     | "tool-policy"
     | "pending-eval"
     | "guardrail"
+    | "approval-required"
+    | "approval-denied"
     | "payment-required"
     | "kill-switch"
     | "read-only";
