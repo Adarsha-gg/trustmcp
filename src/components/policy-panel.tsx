@@ -62,6 +62,9 @@ export function PolicyPanel() {
       return next;
     });
   }
+  function setQuota(tier: keyof typeof p.guardrails.tierQuotas, value: number) {
+    setGuard({ tierQuotas: { ...p.guardrails.tierQuotas, [tier]: value } });
+  }
 
   async function save() {
     await g.savePolicy({
@@ -154,6 +157,14 @@ export function PolicyPanel() {
               onChange={(v) => setGuard({ burstMax: v })} />
             <Field label="Quarantine (min)" value={p.guardrails.quarantineMinutes} step={1}
               onChange={(v) => setGuard({ quarantineMinutes: v })} />
+            <Field label="Quota window (min)" value={p.guardrails.quotaWindowMinutes} step={1}
+              onChange={(v) => setGuard({ quotaWindowMinutes: v })} />
+            <Field label="AAA quota" value={p.guardrails.tierQuotas.AAA ?? 120} step={1}
+              onChange={(v) => setQuota("AAA", v)} />
+            <Field label="BA quota" value={p.guardrails.tierQuotas.BA ?? 40} step={1}
+              onChange={(v) => setQuota("BA", v)} />
+            <Field label="C quota" value={p.guardrails.tierQuotas.C ?? 3} step={1}
+              onChange={(v) => setQuota("C", v)} />
             <Field label="Approval threshold ($)" value={p.approvalThresholdUsd} step={1}
               onChange={(v) => setDraft((d) => (d ? { ...d, policy: { ...d.policy, approvalThresholdUsd: v } } : d))} />
           </div>

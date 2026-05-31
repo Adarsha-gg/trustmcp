@@ -22,7 +22,7 @@ import {
 export interface GateOutcome {
   decision: Decision;
   result?: unknown;
-  error?: { code: number; message: string };
+  error?: { code: number; message: string; retryAfterSeconds?: number };
   /** Present when the tool is paid and payment is required (HTTP 402). */
   paymentRequired?: X402Requirements;
   /** Present when a payment settled — receipt for the x-payment-response header. */
@@ -220,7 +220,7 @@ export async function handleToolCall(
 
   // Guardrails: police the actual call even for trusted agents (injection,
   // budget, velocity, burst, quarantine). This is what stops a hijacked AAA.
-  const guard = checkGuardrails(agentId, toolName, price, trust.riskLevel, args);
+  const guard = checkGuardrails(agentId, toolName, price, trust.riskLevel, trust.tier, args);
   if (!guard.allow) {
     const decision: Decision = {
       ...base,
@@ -231,7 +231,11 @@ export async function handleToolCall(
     recordDecision(decision);
     return {
       decision,
-      error: { code: 403, message: `Guardrail blocked: ${guard.message}` },
+      error: {
+        code: guard.type === "velocity" || guard.type === "quota" ? 429 : 403,
+        message: `Guardrail blocked: ${guard.message}`,
+        retryAfterSeconds: guard.retryAfterSeconds,
+      },
     };
   }
 

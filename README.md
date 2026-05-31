@@ -133,8 +133,9 @@ malicious or unproven agents.
 - **Guardrails engine** — behavioral policing *after* the trust gate, so even a
   trusted agent that gets prompt-injected or loops is caught: per-agent spend
   budgets + velocity caps, prompt-injection/exfiltration screening on tool
-  arguments, high-risk burst detection, and automatic **quarantine**. This is
-  the rogue-agent defense identity alone can't provide (see `ROADMAP.md`).
+  arguments, per-tier request quotas with `Retry-After` metadata, high-risk
+  burst detection, and automatic **quarantine**. This is the rogue-agent defense
+  identity alone can't provide (see `ROADMAP.md`).
 - **Reputation write-back — closing the trust loop.** Valiron *reads* reputation;
   TrustMCP *writes it back*. Every runtime decision becomes a behavioral signal
   with a recommended trust delta (injection caught → penalize, paid call honored

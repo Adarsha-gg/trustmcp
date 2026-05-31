@@ -1,5 +1,5 @@
 import { getGuardrailPolicy } from "./policy";
-import type { RiskLevel } from "./types";
+import type { MoodysTier, RiskLevel } from "./types";
 
 /**
  * Guardrails engine — behavioral policing layered on top of Valiron trust.
@@ -14,6 +14,7 @@ export type ViolationType =
   | "injection"
   | "budget"
   | "velocity"
+  | "quota"
   | "burst"
   | "quarantine";
 
@@ -29,6 +30,7 @@ export interface Violation {
 interface AgentState {
   spend: number;
   callTimes: number[];
+  quotaWindow: number[];
   spendWindow: { ts: number; amount: number }[];
   dangerTimes: number[];
   violations: number;
@@ -57,6 +59,8 @@ function policy() {
     budgetUsd: p.budgetUsd,
     velocityUsd: p.velocityUsd,
     velocityWindowMs: VELOCITY_WINDOW_MS,
+    quotaWindowMs: p.quotaWindowMinutes * 60_000,
+    tierQuotas: p.tierQuotas,
     burstMax: p.burstMax,
     burstWindowMs: BURST_WINDOW_MS,
     quarantineMs: p.quarantineMinutes * 60_000,
@@ -79,9 +83,10 @@ function getAgent(agentId: string): AgentState {
   const s = store();
   let a = s.agents.get(agentId);
   if (!a) {
-    a = { spend: 0, callTimes: [], spendWindow: [], dangerTimes: [], violations: 0, quarantinedUntil: 0 };
+    a = { spend: 0, callTimes: [], quotaWindow: [], spendWindow: [], dangerTimes: [], violations: 0, quarantinedUntil: 0 };
     s.agents.set(agentId, a);
   }
+  a.quotaWindow ??= [];
   return a;
 }
 
@@ -114,6 +119,7 @@ export interface GuardResult {
   allow: boolean;
   type?: ViolationType;
   message?: string;
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -125,6 +131,7 @@ export function checkGuardrails(
   tool: string,
   price: number,
   risk: RiskLevel,
+  tier: MoodysTier,
   args: Record<string, unknown>,
 ): GuardResult {
   const now = Date.now();
@@ -166,10 +173,28 @@ export function checkGuardrails(
       "velocity",
       `Spend velocity > $${P.velocityUsd.toFixed(2)}/min — throttled`,
     );
-    return { allow: false, type: "velocity", message: v.message };
+    return { allow: false, type: "velocity", message: v.message, retryAfterSeconds: 60 };
   }
 
-  // 4. Burst of dangerous calls -> quarantine.
+  // 4. Per-tier request quotas: high-trust agents get more room, weak agents
+  // get a small sandbox budget. This catches non-paid abuse where spend caps
+  // cannot help, and returns Retry-After metadata for agentic callers.
+  a.quotaWindow = a.quotaWindow.filter((t) => now - t < P.quotaWindowMs);
+  const tierQuota = P.tierQuotas[tier] ?? P.tierQuotas.C ?? 3;
+  if (a.quotaWindow.length + 1 > tierQuota) {
+    const oldest = a.quotaWindow[0] ?? now;
+    const retryAfterSeconds = Math.max(1, Math.ceil((P.quotaWindowMs - (now - oldest)) / 1000));
+    const v = recordViolation(
+      agentId,
+      tool,
+      "quota",
+      `Tier ${tier} quota ${tierQuota}/${Math.round(P.quotaWindowMs / 60000)}min exceeded`,
+    );
+    return { allow: false, type: "quota", message: v.message, retryAfterSeconds };
+  }
+  a.quotaWindow.push(now);
+
+  // 5. Burst of dangerous calls -> quarantine.
   if (risk === "RED") {
     a.dangerTimes = a.dangerTimes.filter((t) => now - t < P.burstWindowMs);
     if (a.dangerTimes.length + 1 > P.burstMax) {
@@ -202,6 +227,7 @@ export interface GuardrailsSnapshot {
     agentId: string;
     spend: number;
     budgetPct: number;
+    callsInQuotaWindow: number;
     violations: number;
     quarantined: boolean;
   }[];
@@ -217,6 +243,7 @@ export function guardrailsSnapshot(): GuardrailsSnapshot {
       agentId,
       spend: Math.round(a.spend * 1000) / 1000,
       budgetPct: Math.min(100, Math.round((a.spend / P.budgetUsd) * 100)),
+      callsInQuotaWindow: a.quotaWindow.filter((t) => now - t < P.quotaWindowMs).length,
       violations: a.violations,
       quarantined: a.quarantinedUntil > now,
     }))

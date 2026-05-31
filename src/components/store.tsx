@@ -39,9 +39,20 @@ export type Agent = { id: string; label: string; blurb: string; expected: string
 export type Mode = "auto" | "live" | "mock";
 export type IncidentMode = "normal" | "fail_closed" | "read_only";
 
+type TierQuota = Partial<Record<"AAA" | "AA" | "A" | "BAA" | "BA" | "B" | "CAA" | "CA" | "C", number>>;
+
 export type GuardrailsSnapshot = {
-  policy: { budgetUsd: number; velocityUsd: number; velocityWindowMs: number; burstMax: number; burstWindowMs: number; quarantineMs: number };
-  agents: { agentId: string; spend: number; budgetPct: number; violations: number; quarantined: boolean }[];
+  policy: {
+    budgetUsd: number;
+    velocityUsd: number;
+    velocityWindowMs: number;
+    quotaWindowMs: number;
+    tierQuotas: TierQuota;
+    burstMax: number;
+    burstWindowMs: number;
+    quarantineMs: number;
+  };
+  agents: { agentId: string; spend: number; budgetPct: number; callsInQuotaWindow: number; violations: number; quarantined: boolean }[];
   alerts: { id: string; ts: number; agentId: string; tool: string; type: string; message: string }[];
 };
 
@@ -55,7 +66,14 @@ export type ApprovalsSnapshot = { pending: ApprovalRequest[]; resolved: Approval
 export type ToolPolicy = { minScore: number; basePrice: number; requiresApproval: boolean | null };
 export type PolicyDoc = {
   tools: Record<string, ToolPolicy>;
-  guardrails: { budgetUsd: number; velocityUsd: number; burstMax: number; quarantineMinutes: number };
+  guardrails: {
+    budgetUsd: number;
+    velocityUsd: number;
+    burstMax: number;
+    quarantineMinutes: number;
+    quotaWindowMinutes: number;
+    tierQuotas: TierQuota;
+  };
   approvalThresholdUsd: number;
 };
 export type PolicyState = { policy: PolicyDoc; tools: { name: string; risk: string; description: string }[] };
