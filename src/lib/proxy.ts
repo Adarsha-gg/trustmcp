@@ -48,10 +48,15 @@ function problem(
   detail: string,
   extra: Record<string, unknown> = {},
 ): ProxyResponse {
+  const retryAfter = extra["retry-after"];
+  const headers: Record<string, string> = { "content-type": "application/problem+json", "cache-control": "no-store" };
+  if (typeof retryAfter === "number" || typeof retryAfter === "string") {
+    headers["retry-after"] = String(retryAfter);
+  }
   return {
     status,
     bodyText: JSON.stringify({ type: `${PROBLEM_BASE}/${type}`, title, status, detail, ...extra }),
-    headers: { "content-type": "application/problem+json", "cache-control": "no-store" },
+    headers,
   };
 }
 
@@ -188,14 +193,14 @@ export async function handleProxyCall(input: ProxyCallInput): Promise<ProxyResul
   }
 
   // 2. Guardrails — police this specific call (injection / budget / velocity / burst).
-  const guard = checkGuardrails(agentId, upstream.id, price, trust.riskLevel, {
+  const guard = checkGuardrails(agentId, upstream.id, price, trust.riskLevel, trust.tier, {
     method, path, query,
   });
   if (!guard.allow) {
     const decision: Decision = { ...base, allow: false, blockedBy: "guardrail",
       reasons: [`Guardrail (${guard.type}): ${guard.message}`] };
     recordDecision(decision);
-    const retry = guard.type === "velocity" ? { "retry-after": 60 } : {};
+    const retry = guard.retryAfterSeconds ? { "retry-after": guard.retryAfterSeconds } : {};
     return {
       decision,
       response: problem(429, `guardrail-${guard.type}`, "Blocked by guardrail",

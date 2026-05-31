@@ -1,4 +1,5 @@
 import { TOOLS } from "./tools";
+import type { MoodysTier } from "./types";
 
 /**
  * Policy-as-code — the single, hot-reloadable source of truth for the rules the
@@ -23,12 +24,28 @@ export interface GuardrailPolicy {
   velocityUsd: number;
   burstMax: number;
   quarantineMinutes: number;
+  quotaWindowMinutes: number;
+  tierQuotas: Partial<Record<MoodysTier, number>>;
 }
 
 export interface PolicyDoc {
   tools: Record<string, ToolPolicy>;
   guardrails: GuardrailPolicy;
   approvalThresholdUsd: number;
+}
+
+function defaultTierQuotas(): Record<MoodysTier, number> {
+  return {
+    AAA: 120,
+    AA: 100,
+    A: 80,
+    BAA: 60,
+    BA: 40,
+    B: 25,
+    CAA: 10,
+    CA: 5,
+    C: 3,
+  };
 }
 
 function defaults(): PolicyDoc {
@@ -38,7 +55,14 @@ function defaults(): PolicyDoc {
   }
   return {
     tools,
-    guardrails: { budgetUsd: 1.0, velocityUsd: 0.4, burstMax: 4, quarantineMinutes: 5 },
+    guardrails: {
+      budgetUsd: 1.0,
+      velocityUsd: 0.4,
+      burstMax: 4,
+      quarantineMinutes: 5,
+      quotaWindowMinutes: 5,
+      tierQuotas: defaultTierQuotas(),
+    },
     approvalThresholdUsd: 10,
   };
 }
@@ -46,6 +70,11 @@ function defaults(): PolicyDoc {
 const g = globalThis as unknown as { __trustmcpPolicy?: PolicyDoc };
 function doc(): PolicyDoc {
   if (!g.__trustmcpPolicy) g.__trustmcpPolicy = defaults();
+  g.__trustmcpPolicy.guardrails.quotaWindowMinutes ??= 5;
+  g.__trustmcpPolicy.guardrails.tierQuotas = {
+    ...defaultTierQuotas(),
+    ...(g.__trustmcpPolicy.guardrails.tierQuotas ?? {}),
+  };
   return g.__trustmcpPolicy;
 }
 
@@ -106,6 +135,19 @@ export function updatePolicy(patch: PolicyPatch): PolicyDoc {
       velocityUsd: patch.guardrails.velocityUsd !== undefined ? clamp(patch.guardrails.velocityUsd, 0.01, 1000) : gp.velocityUsd,
       burstMax: patch.guardrails.burstMax !== undefined ? clamp(Math.round(patch.guardrails.burstMax), 1, 100) : gp.burstMax,
       quarantineMinutes: patch.guardrails.quarantineMinutes !== undefined ? clamp(patch.guardrails.quarantineMinutes, 1, 120) : gp.quarantineMinutes,
+      quotaWindowMinutes: patch.guardrails.quotaWindowMinutes !== undefined ? clamp(Math.round(patch.guardrails.quotaWindowMinutes), 1, 120) : gp.quotaWindowMinutes,
+      tierQuotas: patch.guardrails.tierQuotas !== undefined
+        ? {
+            ...defaultTierQuotas(),
+            ...(gp.tierQuotas ?? {}),
+            ...Object.fromEntries(
+              Object.entries(patch.guardrails.tierQuotas).map(([tier, max]) => [
+                tier,
+                typeof max === "number" ? clamp(Math.round(max), 1, 10000) : max,
+              ]),
+            ),
+          }
+        : gp.tierQuotas,
     };
   }
   if (patch.approvalThresholdUsd !== undefined) {

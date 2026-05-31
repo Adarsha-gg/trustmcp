@@ -102,7 +102,7 @@ starts misbehaving is automatically quarantined.
     your *own* agents boost their trust score before calling partners.
 12. **Replay & simulation lab** — record real traffic, replay against new
     policies to see what *would* have been blocked before you ship a rule.
-13. **Rate-limit & quota tiers** — per-tier request quotas (AAA gets more) with
+13. ✅ **Rate-limit & quota tiers** — per-tier request quotas (AAA gets more) with
     Retry-After + 429 semantics that match what Valiron's sandbox rewards.
 14. ~~**Kill switch / attack mode**~~ ✅ UI + runtime toggle (`fail_closed` / `read_only` via `/api/config`) + attack wave button.
 15. **Vercel one-click deploy** — `Deploy` button, hosted demo URL, env wizard.

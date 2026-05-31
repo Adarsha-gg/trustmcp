@@ -6,6 +6,7 @@ const TYPE_COLOR: Record<string, string> = {
   injection: "var(--red)",
   budget: "var(--amber)",
   velocity: "var(--amber)",
+  quota: "var(--amber)",
   burst: "var(--red)",
   quarantine: "var(--red)",
 };
@@ -42,6 +43,7 @@ export function GuardrailsPanel() {
           <div className="row wrap gap-10 mt-24">
             <PolicyChip label="Budget cap" value={`$${policy.budgetUsd}`} />
             <PolicyChip label="Velocity" value={`$${policy.velocityUsd} / min`} />
+            <PolicyChip label="Tier quotas" value={`AAA ${policy.tierQuotas.AAA ?? 120} · C ${policy.tierQuotas.C ?? 3} / ${Math.round(policy.quotaWindowMs / 60000)}min`} />
             <PolicyChip label="Burst" value={`${policy.burstMax} RED / min`} />
             <PolicyChip label="Quarantine" value={`${Math.round(policy.quarantineMs / 60000)} min`} />
           </div>
@@ -59,7 +61,7 @@ export function GuardrailsPanel() {
                   <div className="between mono" style={{ fontSize: 11.5, marginBottom: 4 }}>
                     <span className="tcell" style={{ maxWidth: "55%" }}>{a.agentId}</span>
                     <span style={{ color: a.quarantined ? "var(--red)" : "var(--text-2)" }}>
-                      {a.quarantined ? "QUARANTINED" : `$${a.spend.toFixed(3)} · ${a.budgetPct}%`}
+                      {a.quarantined ? "QUARANTINED" : `$${a.spend.toFixed(3)} · ${a.budgetPct}% · ${a.callsInQuotaWindow} calls`}
                     </span>
                   </div>
                   <div className="meter-track">
