@@ -1,3 +1,4 @@
+import { recordReputationSignal } from "./reputation";
 import type { Decision } from "./types";
 
 /**
@@ -26,6 +27,8 @@ export function recordDecision(d: Decision): void {
   const b = bus();
   b.decisions.unshift(d);
   if (b.decisions.length > MAX) b.decisions.length = MAX;
+  // Feed the runtime behavioral signal into the reputation write-back ledger.
+  recordReputationSignal(d);
   for (const l of b.listeners) {
     try {
       l(d);
