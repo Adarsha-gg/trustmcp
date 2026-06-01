@@ -32,6 +32,21 @@ return for a real chain call behind a stable interface.
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
 | 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
 
+## What is left
+
+1. **Finish Task #2 live acceptance:** configure `ERC8004_REGISTRY` in `.env`
+   and run `npx tsx scripts/reputation-submit.ts <agentAddress>` until it prints
+   a real Basescan tx. If no public ERC-8004 registry is available on Base
+   Sepolia, deploy the minimal `submitFeedback(address agent, uint8 score,
+   bytes32 snapshotHash)` stub first.
+2. **Build Task #3 audit anchoring:** add `src/lib/anchor.ts`, add
+   `scripts/anchor-audit.ts`, and make the audit export return an `anchorTx`
+   for the current `chainHead`.
+3. **Optional Task #4 ZK stretch:** move the ZK prover client-side or add an
+   on-chain verifier. Skip this if time is tight.
+4. **Finish Task #5 UI polish:** surface real tx hashes and Basescan links in
+   `activity.tsx` and `ops.tsx` after #2/#3 can produce tx hashes.
+
 ---
 
 ## Task details
@@ -89,6 +104,8 @@ clickable Basescan links so the demo visibly shows real on-chain settlement.
 ---
 
 ## Suggested parallelization right now
-- **Claude:** finish #1 (just needs funding + the live test).
-- **Codex:** #2 implementation is in review — run the live submit once a registry is configured.
-- After both land, whoever's free takes #3, then #5 ties the UI together.
+- **Codex/next available:** finish #2 live acceptance once an ERC-8004 registry
+  address is configured.
+- **Next unblocked build task:** start #3 audit anchoring; it is independent of
+  #2 except for sharing the funded settler key.
+- **Last integration task:** take #5 after #2/#3 produce real tx hashes.
