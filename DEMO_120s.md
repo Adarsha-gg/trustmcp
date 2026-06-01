@@ -216,15 +216,26 @@ uv run trustmcp-agent --all                  # full cast
 - **The LOI ask:** pilot the write-back into your ERC-8004 registry and gate a real
   partner's MCP tools behind Valiron scores through TrustMCP.
 
-### GoTogether.ai (co-host — "guardrails for a founder-OS's agents")
-- A founder-OS runs a fleet of agents acting on the founder's behalf — sending money,
-  touching records, calling external APIs. The nightmare is one of those agents getting
-  prompt-injected or stuck in a loop and doing damage before anyone notices.
-- TrustMCP is the **guardrail layer for exactly that fleet**: per-agent spend budgets and
-  velocity caps, injection screening on every call, human approval for high-stakes actions,
-  and auto-quarantine when a trusted agent goes rogue — drop-in, no code in the agents.
-- It's the safety substrate that lets a founder-OS hand agents real authority without
-  betting the company on every one of them behaving.
+### GoTogether.ai (co-host — "safe agentic execution on untrusted customer input")
+- **What they actually are:** an *AI operating system for founders* (founder Daniel Merja,
+  NYC — and a working VC, so he'll judge with investor rigor). Their agents synthesize
+  customer-interview transcripts, triage product feedback, and generate **coding-agent-ready
+  specs that flow straight into Cursor / Claude Code**, plus an investor CRM + data room.
+  These are knowledge-work agents — **they don't move money.** (So don't pitch spend caps or
+  x402 here; it signals you didn't do the homework.)
+- **Their real nightmare is prompt injection through untrusted content.** Their core input is
+  raw customer interviews and support tickets — exactly the attacker-controlled text that can
+  hijack a summarizing/spec agent. One poisoned transcript can corrupt a generated spec that
+  then becomes **real code in the founder's repo** the moment it hits Cursor/Claude Code.
+- **TrustMCP guards exactly that handoff:** screen every customer-derived tool call for
+  injection/exfiltration before it reaches the coding agent, require human-in-the-loop
+  approval on the spec→code step, and audit every agent touch of the founder's sensitive
+  corpus (cap tables, data room, PII) — drop-in, no code in their agents. The same
+  trusted-but-hijacked → auto-quarantine demo, reframed around *their* input.
+- **The LOI ask:** a 30-day **"Trusted-Spec Gateway"** pilot — put TrustMCP in front of their
+  interview → spec → Cursor/Claude Code pipeline so every customer-derived artifact is
+  injection-screened and policy-checked before it can touch code. It protects their flagship
+  "insight-to-execution" promise without changing a line of their agents.
 
 ### HW Cafe (one-line nod)
 - "Built in the spirit of HW Cafe — ship the real thing end-to-end: live agents, live
