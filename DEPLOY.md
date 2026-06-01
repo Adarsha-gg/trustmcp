@@ -104,14 +104,19 @@ to safe local-mode defaults when they are unset. Set only what your demo needs.
 `VALIRON_PASSWORD`, `VALIRON_NAME` to mint a `VALIRON_OPERATOR_KEY`. These are
 used **locally** when registering an operator and should never be set in Vercel.
 
-### Not present on this branch
+### The `agents/` layer is local-only — NOT part of the Vercel deploy
 
-The hackathon "agentic-engineering" layer referenced elsewhere (pydantic-ai
-agents, Logfire, Gemini) would use vars like `LOGFIRE_TOKEN`, `GEMINI_API_KEY`,
-and `TRUSTMCP_AGENT_MODEL`. **No code on this branch's working tree reads those
-vars** — there are no Python files, Logfire dashboards, or Gemini calls in the
-tree. If you later merge that layer in, add those vars here. They are **not**
-required for the Next.js app to build or run.
+The `agents/` Python layer (pydantic-ai agents, pydantic-evals, Logfire dashboards)
+lives on this branch but is a **local developer/eval tool**, not part of the
+deployed app. Only the Next.js gateway is deployed to Vercel; the env vars above are
+all it needs.
+
+The Python layer has its own separate config (run locally from `agents/`, see
+`agents/.env.example`): `GATEWAY_URL` (points at the deployed gateway or localhost),
+`TRUSTMCP_AGENT_MODEL` + a provider key (e.g. `GEMINI_API_KEY`), and `LOGFIRE_TOKEN`
+(write token, ships telemetry to the Logfire `poc-hackathon-winner` project). Do
+**not** put these in Vercel — they belong in `agents/.env` on whoever runs the
+agents/evals/demo for the recording.
 
 ---
 
