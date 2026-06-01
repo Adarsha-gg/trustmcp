@@ -27,7 +27,7 @@ return for a real chain call behind a stable interface.
 | # | Task | Owner | Status | Owns these files |
 |---|------|-------|--------|------------------|
 | 1 | x402 real USDC settlement | **Claude** | ✅ DONE — settles real USDC on Base Sepolia | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
-| 2 | ERC-8004 reputation write-back on-chain | **Codex** | REVIEW (awaiting registry live test) | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
+| 2 | ERC-8004 reputation write-back on-chain | **Codex** + Claude (deploy) | ✅ DONE — live registry `0x0FCf…ED71`, feedback tx confirmed | `src/lib/reputation.ts`, `src/lib/erc8004.ts`, `scripts/reputation-*.ts`, `contracts/TrustMcpReputation.sol`, `scripts/deploy-reputation-registry.ts` |
 | 3 | Audit-log root anchoring on-chain | **Codex** | ✅ DONE — anchors audit root on Base Sepolia | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
 | 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
