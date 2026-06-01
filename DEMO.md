@@ -212,7 +212,93 @@ Same spine, with these additions:
 
 1. **Runtime enforcement Valiron doesn't do** — injection screening, spend
    budgets, velocity/burst, quarantine of trusted-but-hijacked agents.
-2. **Write-back** — we feed behavioral signal back into Valiron's graph. We're a
-   data source, not just a consumer.
+2. **Write-back** — we feed behavioral signal back into Valiron's graph,
+   **committed on-chain as ERC-8004 feedback**. We're a data source, not just a
+   consumer.
 3. **Drop-in** — one line of MCP config; or wrap any HTTPS API with zero code.
-4. **Productized** — policy-as-code, human approvals, incident modes, x402.
+4. **Productized** — policy-as-code, human approvals, incident modes, x402, and
+   **durable state** (survives restarts).
+
+---
+
+# On-chain live runbook (real money, real chain)
+
+> The section above is the UI/video pitch. This is the terminal-driven runbook for
+> the **on-chain** story: real USDC settlement, on-chain reputation, audit
+> anchoring, and durability. Branch: `blockchain`. Target: ~5 min.
+
+## Pre-flight (real chain — do before presenting)
+
+```bash
+git checkout blockchain && npm install && npm run build   # must be green
+npx tsx scripts/x402-status.ts        # PAYER holds USDC, SETTLER holds ETH — both green
+npm run dev                           # http://localhost:3000
+```
+
+If a wallet is dry: USDC → payer at https://faucet.circle.com (Base Sepolia);
+ETH → settler at https://faucet.quicknode.com/base/sepolia.
+
+## Act 1 — an AI agent pays for a tool, autonomously (the money shot)
+
+```bash
+npx tsx scripts/agent-demo.ts
+```
+Narrate: agent calls a paid tool → **402 $0.02 USDC** → its **wallet signs**
+(gaslessly) → gateway **settles on Base** → returns data + receipt. Output ends
+with a **Basescan link** — open it, show `From payer → To gateway, 0.02 USDC`.
+**Real money moved, no human in the loop.**
+
+## Act 2 — reputation + audit, on-chain
+
+```bash
+npx tsx scripts/reputation-submit.ts   # runtime behavior → on-chain ERC-8004 feedback (prints tx)
+npx tsx scripts/anchor-audit.ts        # commit the tamper-evident audit root on-chain (prints tx)
+```
+"The gateway doesn't just *consume* reputation — it **writes it back on-chain**,
+and anchors its audit trail so history is provable."
+
+## Act 3 — it's durable (the "not a toy" beat)
+
+Note the dashboard numbers + a registered API, then **restart the server**
+(`Ctrl-C`, `npm run dev`) and reload: the feed, revenue, registered APIs, and
+policy edits are **all still there** (node:sqlite). Most demos lose everything on
+restart — this one doesn't.
+
+## On-chain proof (stable references)
+
+| Thing | Link |
+| --- | --- |
+| ERC-8004 reputation registry | https://sepolia.basescan.org/address/0x0FCfBbAD2CB3CbD73969eB1ef89A191E82BaED71 |
+| Gateway wallet (receives USDC) | https://sepolia.basescan.org/address/0x3695f9A1A29b66ddbA90cD9069c65921C17b480C |
+| Agent wallet (pays USDC) | https://sepolia.basescan.org/address/0x15237dD3f015D1E8F05d2abd3e79c1C9F63FCcC0 |
+
+Per-run tx hashes print from each script; also visible as **↗ Basescan links** in
+the dashboard decision feed and the Ops → Runtime panel.
+
+## What's real vs. demo (own it if asked)
+
+**Real:** USDC settlement on Base Sepolia via EIP-3009 (agent signs independently —
+gateway never sees its key, only the signature); ERC-8004 reputation written to a
+deployed contract; audit root anchored on-chain; ZK proofs (real Schnorr,
+client-side prover); durable state via sqlite.
+**Demo conveniences:** testnet not mainnet; trust scores use local deterministic
+profiles offline (set `VALIRON_OPERATOR_KEY` for the live gate); the agent's
+wallet key lives in `.env` rather than a separate agent process.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `agent-demo` "insufficient" | payer out of USDC → faucet.circle.com |
+| settlement won't submit | settler out of ETH → Base Sepolia ETH faucet |
+| settled row shows no link | chain keys not loaded → restart `npm run dev` after editing `.env` |
+| want a clean slate | `curl -X POST "localhost:3000/api/reset?feed=true"` (wipes durable feed) |
+
+## Optional Act 4 — real LLM agents + eval suite (`agentic-engineering` branch)
+
+```bash
+cd agents && uv sync
+VALIRON_MODE=mock npm run dev           # gateway in another shell
+uv run trustmcp-evals                   # scores allow/deny across 16 cases — no LLM key
+uv run trustmcp-agent --scenario hijacked   # real agent, injection caught (needs a key)
+```

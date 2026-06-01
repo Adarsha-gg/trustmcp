@@ -1,4 +1,4 @@
-import { commitWriteback, reputationSnapshot, resetReputation } from "@/lib/reputation";
+import { commitAndSubmitWriteback, reputationSnapshot, resetReputation } from "@/lib/reputation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   }
 
   // Default action: commit the pending behavioral signals back to the graph.
-  const result = commitWriteback();
-  return Response.json({ ok: true, justCommitted: result.committed, ...reputationSnapshot() });
+  const result = await commitAndSubmitWriteback();
+  return Response.json({
+    ok: true,
+    justCommitted: result.committed,
+    submissions: result.submissions,
+    ...reputationSnapshot(),
+  });
 }

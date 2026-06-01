@@ -1,7 +1,7 @@
 import { approvalsSnapshot, resolveApproval } from "@/lib/approvals";
 import { anomalyReport } from "@/lib/anomaly";
 import { spendAnalytics } from "@/lib/analytics";
-import { buildAuditExport } from "@/lib/audit";
+import { buildAndAnchorAuditExport, buildAuditExport } from "@/lib/audit";
 import { getChain, getIncident, getMode, setIncident, type IncidentMode } from "@/lib/config";
 import { recentDecisions } from "@/lib/events";
 import { guardrailsSnapshot } from "@/lib/guardrails";
@@ -14,7 +14,7 @@ import { requireOperator } from "@/lib/operator-auth";
 import { shieldSnapshot } from "@/lib/poisoning";
 import type { PolicyPatch } from "@/lib/policy";
 import { replayPolicyPatch } from "@/lib/replay";
-import { commitWriteback, reputationSnapshot } from "@/lib/reputation";
+import { commitAndSubmitWriteback, reputationSnapshot } from "@/lib/reputation";
 import { inspectAgent, evaluateAgent } from "@/lib/trust";
 import {
   addUpstream as addApiUpstream,
@@ -59,6 +59,7 @@ const obj = (props: Record<string, unknown>, required: string[] = []) => ({
 });
 const str = { type: "string" };
 const num = { type: "number" };
+const bool = { type: "boolean" };
 
 const TOOLS: OpTool[] = [
   {
@@ -162,16 +163,19 @@ const TOOLS: OpTool[] = [
   {
     name: "export_audit_log",
     description: "Export recent gateway decisions as a tamper-evident hash chain for audits and disputes.",
-    inputSchema: obj({ limit: num }),
-    run: (a) => buildAuditExport(typeof a.limit === "number" ? a.limit : 100),
+    inputSchema: obj({ limit: num, anchor: bool }),
+    run: (a) => {
+      const limit = typeof a.limit === "number" ? a.limit : 100;
+      return a.anchor === true ? buildAndAnchorAuditExport(limit) : buildAuditExport(limit);
+    },
   },
   {
     name: "commit_writeback",
     description: "Commit pending behavioral signals back to the reputation graph as hash-chained ERC-8004 feedback.",
     inputSchema: obj({}),
-    run: () => {
-      const r = commitWriteback();
-      return { committed: r.committed, chainHead: reputationSnapshot().chainHead };
+    run: async () => {
+      const r = await commitAndSubmitWriteback();
+      return { committed: r.committed, submissions: r.submissions, chainHead: reputationSnapshot().chainHead };
     },
   },
   {

@@ -8,6 +8,31 @@ import type { Decision } from "./store";
 export const fmt = (n: number) => "$" + n.toFixed(2);
 export const shortHash = (h?: string) => (h ? h.slice(0, 6) + "…" + h.slice(-4) : "");
 
+/** Basescan URL for a real Base Sepolia tx; null for mock/other networks. */
+export function explorerTxUrl(network?: string, txHash?: string): string | null {
+  if (!txHash || network !== "base-sepolia") return null;
+  return `https://sepolia.basescan.org/tx/${txHash}`;
+}
+
+/** Small "↗ 0x12…ab" link to a real on-chain tx (renders nothing if not real). */
+export function TxLink({ network, txHash, label }: { network?: string; txHash?: string; label?: string }) {
+  const url = explorerTxUrl(network, txHash);
+  if (!url) return null;
+  return (
+    <a
+      className="mono tx-link"
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={txHash}
+      style={{ fontSize: 11, color: "var(--accent-bright)", textDecoration: "none", whiteSpace: "nowrap" }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      ↗ {label ?? shortHash(txHash)}
+    </a>
+  );
+}
+
 export function Mark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
@@ -101,6 +126,7 @@ export function FeedRow({ d, dense }: { d: Decision; dense?: boolean }) {
             {d.payment.state === "settled" ? "◇ " : "✕ "}{fmt(d.payment.amount)}
           </span>
         )}
+        <TxLink network={d.payment?.network} txHash={d.payment?.txHash} />
         <TierBadge tier={d.tier} score={d.score} showScore />
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { callDownstreamTool, listDownstreamTools, type DownstreamTool } from "./mcp-client";
+import { loadState, saveState } from "./persistence";
 import { isToolQuarantined, shieldDescription } from "./poisoning";
 import type { RiskLevel, ToolDef } from "./types";
 import { assertSafeUrl, UnsafeUrlError } from "./upstreams";
@@ -34,9 +35,23 @@ interface UpstreamStore {
 }
 
 const g = globalThis as unknown as { __trustmcpMcpUpstreams?: UpstreamStore };
+const PERSIST_KEY = "mcp-upstreams";
+
 function store(): UpstreamStore {
-  if (!g.__trustmcpMcpUpstreams) g.__trustmcpMcpUpstreams = { upstreams: new Map(), seeded: false };
+  if (!g.__trustmcpMcpUpstreams) {
+    const upstreams = new Map<string, McpUpstream>();
+    // Hydrate user-registered (non-builtin) MCP servers from durable storage.
+    const saved = loadState<McpUpstream[]>(PERSIST_KEY);
+    if (saved) for (const u of saved) if (!u.builtin) upstreams.set(u.id, u);
+    g.__trustmcpMcpUpstreams = { upstreams, seeded: false };
+  }
   return g.__trustmcpMcpUpstreams;
+}
+
+/** Flush user-registered MCP servers (builtins are re-seeded each boot). */
+function persist(): void {
+  const userAdded = [...store().upstreams.values()].filter((u) => !u.builtin);
+  saveState(PERSIST_KEY, userAdded);
 }
 
 const DEMO_ORIGIN = process.env.TRUSTMCP_ORIGIN ?? "http://localhost:3000";
@@ -86,13 +101,17 @@ export function registerUpstream(input: Omit<McpUpstream, "builtin">): { ok: boo
     minScore: Math.round(clampNum(input.minScore, 50, 0, 100)),
     pricePerCall: clampNum(input.pricePerCall, 0, 0, 100),
   });
+  persist();
   return { ok: true };
 }
 
 export function removeUpstream(id: string): void {
   const s = store();
   const u = s.upstreams.get(id);
-  if (u && !u.builtin) s.upstreams.delete(id);
+  if (u && !u.builtin) {
+    s.upstreams.delete(id);
+    persist();
+  }
 }
 
 const NS = ".";

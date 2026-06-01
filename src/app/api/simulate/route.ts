@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       const tool = TOOLS_BY_NAME.get(call.tool);
       const isPaid = !!tool && tool.basePrice > 0;
       // Authorize up to $1.00 for paid tools; gateway settles the exact price.
-      const payment = isPaid && hasFunds ? encodePayment(1.0, agent.id) : null;
+      const payment = isPaid && hasFunds ? await encodePayment(1.0, agent.id) : null;
       await handleToolCall(agent.id, call.tool, call.args, payment);
       count += 1;
       await new Promise((r) => setTimeout(r, 120));

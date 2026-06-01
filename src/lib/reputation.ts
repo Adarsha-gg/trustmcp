@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { submitErc8004Feedback, type Erc8004Submission } from "./erc8004";
 import type { Decision } from "./types";
 
 /**
@@ -46,6 +47,7 @@ export interface WritebackEntry {
   snapshotHash: string;
   previousHash: string;
   committedAt: number;
+  onchain?: Erc8004Submission;
 }
 
 interface AgentRep {
@@ -209,6 +211,29 @@ export function commitWriteback(): { committed: number; entries: WritebackEntry[
 
   if (s.writeback.length > 60) s.writeback.length = 60;
   return { committed: fresh.length, entries: fresh };
+}
+
+export async function submitWriteback(entry: WritebackEntry): Promise<Erc8004Submission> {
+  const submission = await submitErc8004Feedback({
+    agentId: entry.feedback.agentId,
+    score: entry.feedback.score,
+    tag: entry.feedback.tag,
+    uri: entry.feedback.uri,
+    snapshotHash: entry.snapshotHash,
+    previousHash: entry.previousHash,
+  });
+  entry.onchain = submission;
+  return submission;
+}
+
+export async function commitAndSubmitWriteback(): Promise<{
+  committed: number;
+  entries: WritebackEntry[];
+  submissions: Erc8004Submission[];
+}> {
+  const result = commitWriteback();
+  const submissions = await Promise.all(result.entries.map((entry) => submitWriteback(entry)));
+  return { ...result, submissions };
 }
 
 export interface ReputationSnapshot {

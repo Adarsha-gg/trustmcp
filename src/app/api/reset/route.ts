@@ -1,4 +1,5 @@
 import { resetApprovals } from "@/lib/approvals";
+import { clearDecisions } from "@/lib/events";
 import { resetGuardrails } from "@/lib/guardrails";
 import { requireOperator } from "@/lib/operator-auth";
 import { resetPolicy } from "@/lib/policy";
@@ -10,8 +11,10 @@ export const dynamic = "force-dynamic";
 /**
  * One-shot demo reset — clears guardrail state, reputation ledger, approval
  * queue, and policy overrides back to defaults. Handy before a live demo so the
- * gateway starts from a known-clean slate. (Does not clear the decision feed,
- * which is harmless scroll-back.)
+ * gateway starts from a known-clean slate.
+ *
+ * By default the decision feed is kept (harmless scroll-back). Pass `?feed=true`
+ * to also wipe the durable decision log for a fully clean slate.
  */
 export async function POST(req: Request) {
   const denied = requireOperator(req);
@@ -21,5 +24,11 @@ export async function POST(req: Request) {
   resetReputation();
   resetApprovals();
   resetPolicy();
-  return Response.json({ ok: true, reset: ["guardrails", "reputation", "approvals", "policy"] });
+
+  const reset = ["guardrails", "reputation", "approvals", "policy"];
+  if (new URL(req.url).searchParams.get("feed") === "true") {
+    clearDecisions();
+    reset.push("decisions");
+  }
+  return Response.json({ ok: true, reset });
 }

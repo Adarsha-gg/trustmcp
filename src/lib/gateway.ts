@@ -276,7 +276,7 @@ export async function handleToolCall(
   // x402: paid tools require settled payment before execution. Price is already
   // trust-adjusted, so low-trust agents are quoted (and pay) more.
   if (price > 0) {
-    const settled = verifyAndSettle(payment ?? null, price);
+    const settled = await verifyAndSettle(payment ?? null, price);
     if (!settled.ok) {
       const decision: Decision = {
         ...base,

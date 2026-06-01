@@ -211,7 +211,7 @@ export async function handleProxyCall(input: ProxyCallInput): Promise<ProxyResul
   // 3. x402 — paid APIs require a settled, trust-priced payment.
   let settlement: { amount: number; txHash: string } | undefined;
   if (price > 0) {
-    const settled = verifyAndSettle(payment ?? null, price);
+    const settled = await verifyAndSettle(payment ?? null, price);
     if (!settled.ok) {
       const decision: Decision = { ...base, allow: false, blockedBy: "payment-required",
         reasons: [`402 Payment Required — $${price.toFixed(3)} ${PAYMENT_ASSET} (${settled.reason ?? "payment needed"})`],

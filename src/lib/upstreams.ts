@@ -9,8 +9,10 @@
  * This registry lets a seller register an existing HTTP API by URL. TrustMCP
  * then fronts it as a reverse proxy that (1) scores every caller with Valiron,
  * (2) polices it with guardrails, (3) charges trust-adjusted x402 — with zero
- * changes to their code. State is a globalThis singleton so it survives HMR.
+ * changes to their code. State is a globalThis singleton (HMR-safe) and is now
+ * persisted via ./persistence so registered APIs survive a restart.
  */
+import { loadState, saveState } from "./persistence";
 
 export interface Upstream {
   /** URL slug used in the gateway path: /api/gateway/<id>/... */
@@ -48,11 +50,25 @@ const SEED: Upstream[] = [
   },
 ];
 
+const PERSIST_KEY = "upstreams";
+
 function store(): UpstreamStore {
   if (!g.__trustmcpUpstreams) {
-    g.__trustmcpUpstreams = { map: new Map(SEED.map((u) => [u.id, u])) };
+    const map = new Map(SEED.map((u) => [u.id, u]));
+    // Hydrate user-added (non-builtin) upstreams from durable storage.
+    const saved = loadState<Upstream[]>(PERSIST_KEY);
+    if (saved) {
+      for (const u of saved) if (!u.builtin) map.set(u.id, u);
+    }
+    g.__trustmcpUpstreams = { map };
   }
   return g.__trustmcpUpstreams;
+}
+
+/** Flush user-added upstreams to durable storage (builtins come from SEED). */
+function persist(): void {
+  const userAdded = [...store().map.values()].filter((u) => !u.builtin);
+  saveState(PERSIST_KEY, userAdded);
 }
 
 export function listUpstreams(): Upstream[] {
@@ -141,13 +157,16 @@ export function addUpstream(input: AddUpstreamInput): Upstream {
     createdAt: Date.now(),
   };
   store().map.set(id, up);
+  persist();
   return up;
 }
 
 export function removeUpstream(id: string): boolean {
   const u = store().map.get(id);
   if (!u || u.builtin) return false;
-  return store().map.delete(id);
+  const ok = store().map.delete(id);
+  if (ok) persist();
+  return ok;
 }
 
 function clampNum(v: unknown, dflt: number, min: number, max: number): number {
