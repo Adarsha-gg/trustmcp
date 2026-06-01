@@ -190,12 +190,14 @@ export function Gauntlet() {
             <p className="sub mt-4">Each bot is one <strong>live agent call</strong> (from <span className="mono">/api/events</span>). It runs six checkpoints in order — and is squashed at the gate that blocks it, or reaches the vault and runs the tool. Bot color = trust tier.</p>
           </div>
           <div className="row gap-12 wrap" style={{ alignItems: "center" }}>
+            <button className="btn btn-primary btn-sm" onClick={() => g.runSampleTraffic()}>
+              <Icon name="play" size={13} style={{ marginRight: 4 }} />Run simulation
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => g.runAttackWave()} disabled={g.attackBusy}>
+              <Icon name="bug" size={13} style={{ marginRight: 4 }} />{g.attackBusy ? "Incoming…" : "Attack wave"}
+            </button>
             <button className="btn btn-quiet btn-sm" onClick={() => g.setStreaming(!g.streaming)}>
               <Icon name={g.streaming ? "pause" : "play"} size={13} style={{ marginRight: 4 }} />{g.streaming ? "Pause" : "Resume"}
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => g.runSampleTraffic()}>▸ Sample traffic</button>
-            <button className="btn btn-primary btn-sm" onClick={() => g.runAttackWave()} disabled={g.attackBusy}>
-              <Icon name="bug" size={13} style={{ marginRight: 4 }} />{g.attackBusy ? "Incoming…" : "Attack wave"}
             </button>
           </div>
         </div>
@@ -240,7 +242,7 @@ export function Gauntlet() {
             if (b.dying && (b.kind === "sandbox" || b.kind === "payment" || b.kind === "approval")) inner = "glt-eject";
             if (b.kind === "exit") inner = "glt-exit";
             return (
-              <div key={b.uid} className="glt-bot" style={{ left: b.x + "%", top: `calc(34% + ${b.row}px)` }}>
+              <div key={b.uid} className="glt-bot" style={{ left: b.x + "%", top: `calc(30% + ${b.row}px)` }}>
                 <div className={"glt-bi " + inner}>
                   {b.gotPrize && <div className="glt-prize"><PrizeCore size={32} /></div>}
                   <Bot tint={b.tint} glitch={b.glitch} size={46} />
@@ -268,12 +270,12 @@ export function Gauntlet() {
 }
 
 const GAUNTLET_CSS = `
-.glt-lane{position:relative;height:420px;overflow:hidden;background:var(--bg-1);}
+.glt-lane{position:relative;height:440px;overflow:hidden;background:var(--bg-1);}
 .glt-band{position:absolute;top:9%;bottom:9%;left:9%;width:76%;border-radius:var(--radius-lg);background:oklch(1 0 0 / .5);border:1px solid var(--line-soft);box-shadow:inset 0 1px 30px oklch(0.72 0.14 45 / .04);}
 .glt-band::before,.glt-band::after{content:"";position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent-line),transparent);}
 .glt-band::before{top:-1px;}.glt-band::after{bottom:-1px;}
 .glt-tag{position:absolute;top:calc(9% - 13px);left:46%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:4px 14px;background:var(--bg-1);border:1px solid var(--accent-line);border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--accent);z-index:5;box-shadow:var(--shadow-1);}
-.glt-gate{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;padding-top:20%;}
+.glt-gate{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22px;}
 .glt-beam{position:absolute;top:9%;bottom:9%;left:50%;width:2px;transform:translateX(-50%);background:linear-gradient(180deg,transparent,var(--line) 16%,var(--line) 84%,transparent);transition:all .3s var(--ease);}
 .glt-cap{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--bg-1);border:1px solid var(--line);font-family:var(--mono);font-size:11px;font-weight:600;color:var(--text-3);box-shadow:var(--shadow-1);position:relative;}
 .glt-icon{margin-top:14px;width:46px;height:46px;border-radius:var(--radius-sm);display:grid;place-items:center;color:var(--text-1);background:var(--bg-1);border:1px solid var(--line-soft);box-shadow:var(--shadow-1);transition:all .3s var(--ease);position:relative;}
