@@ -36,7 +36,9 @@ import {
  *     offline with zero setup. The wire shape is identical either way.
  */
 
-const PAY_TO = process.env.X402_PAY_TO ?? "0x000000000000000000000000000000000000d3aD";
+// Read lazily so env files loaded after import (scripts) are honored. Default is
+// a lowercase burn address (viem rejects bad EIP-55 checksums).
+const payTo = () => process.env.X402_PAY_TO ?? "0x000000000000000000000000000000000000dead";
 const SETTLE_NETWORK = () => (isOnchainConfigured() ? onchainNetwork() : getChain());
 
 export interface X402Requirements {
@@ -71,7 +73,7 @@ export function buildPaymentRequirements(tool: string, price: number): X402Requi
         maxAmountRequired: price.toFixed(3),
         resource: `/api/x402/${tool}`,
         description: `Trust-priced access to ${tool}`,
-        payTo: PAY_TO,
+        payTo: payTo(),
         asset: ASSET,
         maxTimeoutSeconds: 120,
       },
@@ -131,7 +133,7 @@ export async function encodePayment(amount: number, payer: string): Promise<stri
       primaryType: "TransferWithAuthorization",
       message: {
         from: account.address,
-        to: PAY_TO as Hex,
+        to: payTo() as Hex,
         value: BigInt(value),
         validAfter: BigInt(validAfter),
         validBefore: BigInt(validBefore),
@@ -147,7 +149,7 @@ export async function encodePayment(amount: number, payer: string): Promise<stri
       mode: "eip3009",
       payer: account.address,
       ts: Date.now(),
-      authorization: { from: account.address, to: PAY_TO, value, validAfter, validBefore, nonce },
+      authorization: { from: account.address, to: payTo(), value, validAfter, validBefore, nonce },
       signature,
     };
     return Buffer.from(JSON.stringify(payload)).toString("base64");

@@ -42,8 +42,10 @@ settler submits + pays gas, returns a real Basescan tx.
 - [x] viem chain client (`src/lib/chain.ts`)
 - [x] async `encodePayment` (EIP-712 sign) + `verifyAndSettle` (on-chain) in `x402.ts`
 - [x] wire async settlement through gateway/proxy/gate/simulate
-- [x] funding + e2e scripts (`x402-status.ts`, `x402-pay.ts`)
-- [ ] **fund payer (USDC) + settler (ETH) via faucets**
+- [x] funding + e2e scripts (`x402-status.ts`, `x402-pay.ts`, `x402-preflight.ts`)
+- [x] pre-flight verified vs real USDC contract: domain ✅, sig recovery ✅, simulate ✅
+- [x] fund payer (20 USDC) ✅
+- [ ] **fund settler with testnet ETH for gas** ← only remaining blocker
 - [ ] run `scripts/x402-pay.ts` → confirm a real settled tx on Basescan
 - [ ] confirm a paid tool call through `/api/mcp` settles on-chain end to end
 - **Accept:** a real Basescan tx hash appears in a settled Decision's `payment.txHash`.
