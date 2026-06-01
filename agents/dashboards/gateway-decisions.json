@@ -1,0 +1,495 @@
+{
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "trustmcp-gateway-decisions"
+  },
+  "spec": {
+    "display": {
+      "name": "TrustMCP — Gateway Decisions",
+      "description": "Hero security dashboard for the TrustMCP trust-gated gateway. Every panel filters on span_name='gateway.decision' (uniform across real agents, the eval suite, and demo_traffic). Attributes are read via attributes->>'key'. Generate data with: uv run python -m trustmcp_agents.demo_traffic --rounds 5 (gateway up in mock mode)."
+    },
+    "duration": "1h",
+    "refreshInterval": "0s",
+    "variables": [],
+    "panels": {
+      "header": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "About"
+          },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "# TrustMCP — Gateway Decisions\n\n**The trust gate in action.** Every protected tool call passes through identity → trust → incident mode → policy → guardrails → approvals → x402 payment before it runs. Each decision emits one structured `gateway.decision` span.\n\nAll panels filter on `span_name = 'gateway.decision'` (NOT service name) so real agents, the eval suite, and the demo traffic generator all roll up together. Attributes are read with `attributes->>'key'`.\n\n**Story to watch:** trusted agents sail through, low-trust/malicious agents get blocked by policy + guardrails, broke agents hit `payment-required`, and the hijacked agent's prompt-injection memo is caught by a guardrail. Malicious agents should be **100% blocked**.\n\n_Generate demo data:_ `uv run python -m trustmcp_agents.demo_traffic --rounds 5` (with the gateway up in mock mode)."
+            }
+          }
+        }
+      },
+      "totalDecisions": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Total decisions"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count() AS value FROM records WHERE span_name='gateway.decision'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allowPct": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Allow %"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last",
+              "format": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT 100.0 * count(*) FILTER (WHERE attributes->>'outcome' = 'allow') / nullif(count(), 0) AS value FROM records WHERE span_name='gateway.decision'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "blockedCount": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Blocked"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count(*) FILTER (WHERE attributes->>'outcome' = 'deny') AS value FROM records WHERE span_name='gateway.decision'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "settledUsd": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Settled $ (x402)"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last",
+              "format": {
+                "unit": "decimal",
+                "decimalPlaces": 2
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT coalesce(sum((attributes->>'price')::double) FILTER (WHERE attributes->>'paid' = 'true'), 0) AS value FROM records WHERE span_name='gateway.decision'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "paidCalls": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Paid calls"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count(*) FILTER (WHERE attributes->>'paid' = 'true') AS value FROM records WHERE span_name='gateway.decision'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allowVsDeny": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Allow vs Deny"
+          },
+          "plugin": {
+            "kind": "PieChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT attributes->>'outcome' AS outcome, count() AS n FROM records WHERE span_name='gateway.decision' GROUP BY outcome ORDER BY n DESC"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "denialsByBlockedBy": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Denials by blocked_by"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT attributes->>'blocked_by' AS blocked_by, count() AS n FROM records WHERE span_name='gateway.decision' AND attributes->>'outcome' = 'deny' GROUP BY blocked_by ORDER BY n DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "decisionsOverTime": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Decisions over time (by outcome)"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT time_bucket('1 minute', start_timestamp) AS x, attributes->>'outcome' AS outcome, count() AS n FROM records WHERE span_name='gateway.decision' GROUP BY x, outcome ORDER BY x",
+                    "groupBy": "outcome"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "callsByTool": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Calls by tool"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT attributes->>'tool' AS tool, count() AS n FROM records WHERE span_name='gateway.decision' GROUP BY tool ORDER BY n DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "blockedByAgent": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Blocked calls by agent"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT coalesce(attributes->>'agent', attributes->>'agent_id') AS agent, count() AS n FROM records WHERE span_name='gateway.decision' AND attributes->>'outcome' = 'deny' GROUP BY agent ORDER BY n DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "blockRateByArchetype": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Block rate by archetype (malicious = 100%)"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last",
+              "format": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT attributes->>'archetype' AS archetype, 100.0 * count(*) FILTER (WHERE attributes->>'outcome' = 'deny') / nullif(count(), 0) AS block_rate FROM records WHERE span_name='gateway.decision' AND attributes->>'archetype' IS NOT NULL GROUP BY archetype ORDER BY block_rate DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "recentDenials": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Recent denials (newest first)"
+          },
+          "plugin": {
+            "kind": "Table",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT start_timestamp AS time, attributes->>'agent_id' AS agent_id, attributes->>'tool' AS tool, attributes->>'blocked_by' AS blocked_by, attributes->>'message' AS message FROM records WHERE span_name='gateway.decision' AND attributes->>'outcome' = 'deny' ORDER BY start_timestamp DESC LIMIT 50"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Overview"
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 24,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/header"
+              }
+            },
+            {
+              "x": 0,
+              "y": 5,
+              "width": 5,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/totalDecisions"
+              }
+            },
+            {
+              "x": 5,
+              "y": 5,
+              "width": 5,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/allowPct"
+              }
+            },
+            {
+              "x": 10,
+              "y": 5,
+              "width": 5,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/blockedCount"
+              }
+            },
+            {
+              "x": 15,
+              "y": 5,
+              "width": 5,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/settledUsd"
+              }
+            },
+            {
+              "x": 20,
+              "y": 5,
+              "width": 4,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/paidCalls"
+              }
+            },
+            {
+              "x": 0,
+              "y": 8,
+              "width": 8,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/allowVsDeny"
+              }
+            },
+            {
+              "x": 8,
+              "y": 8,
+              "width": 16,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/decisionsOverTime"
+              }
+            },
+            {
+              "x": 0,
+              "y": 15,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/denialsByBlockedBy"
+              }
+            },
+            {
+              "x": 12,
+              "y": 15,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/callsByTool"
+              }
+            },
+            {
+              "x": 0,
+              "y": 22,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/blockedByAgent"
+              }
+            },
+            {
+              "x": 12,
+              "y": 22,
+              "width": 12,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/blockRateByArchetype"
+              }
+            },
+            {
+              "x": 0,
+              "y": 29,
+              "width": 24,
+              "height": 9,
+              "content": {
+                "$ref": "#/spec/panels/recentDenials"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
