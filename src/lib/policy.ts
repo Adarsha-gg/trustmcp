@@ -1,6 +1,9 @@
 import CHECKED_IN_POLICY from "../../trustmcp.policy";
+import { clearState, loadState, saveState } from "./persistence";
 import { TOOLS } from "./tools";
 import type { MoodysTier } from "./types";
+
+const PERSIST_KEY = "policy";
 
 /**
  * Policy-as-code — the single, hot-reloadable source of truth for the rules the
@@ -75,7 +78,8 @@ function defaults(): PolicyDoc {
 
 const g = globalThis as unknown as { __trustmcpPolicy?: PolicyDoc };
 function doc(): PolicyDoc {
-  if (!g.__trustmcpPolicy) g.__trustmcpPolicy = defaults();
+  // Hydrate operator edits from durable storage; otherwise seed from defaults.
+  if (!g.__trustmcpPolicy) g.__trustmcpPolicy = loadState<PolicyDoc>(PERSIST_KEY) ?? defaults();
   g.__trustmcpPolicy.guardrails.quotaWindowMinutes ??= 5;
   g.__trustmcpPolicy.guardrails.tierQuotas = {
     ...defaultTierQuotas(),
@@ -159,10 +163,12 @@ export function updatePolicy(patch: PolicyPatch): PolicyDoc {
   if (patch.approvalThresholdUsd !== undefined) {
     d.approvalThresholdUsd = clamp(patch.approvalThresholdUsd, 0, 100000);
   }
+  saveState(PERSIST_KEY, d);
   return d;
 }
 
 export function resetPolicy(): PolicyDoc {
   g.__trustmcpPolicy = defaults();
+  clearState(PERSIST_KEY);
   return g.__trustmcpPolicy;
 }

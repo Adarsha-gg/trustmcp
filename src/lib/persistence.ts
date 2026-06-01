@@ -52,6 +52,8 @@ function state(): PersistState {
       "CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, json TEXT NOT NULL)",
     );
     db.exec("CREATE INDEX IF NOT EXISTS idx_decisions_ts ON decisions(ts DESC)");
+    // Generic snapshot store for singleton state (registries, policy, queues …).
+    db.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, json TEXT NOT NULL)");
     s.db = db;
     s.ready = true;
   } catch {
@@ -119,12 +121,53 @@ export function pruneDecisions(keep = 5000): void {
   }
 }
 
-/** Wipe persisted state (used by /api/reset). */
+/** Wipe persisted decisions (used by /api/reset?feed=true). */
 export function clearPersisted(): void {
   const s = state();
   if (!s.db) return;
   try {
     s.db.exec("DELETE FROM decisions");
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Generic snapshot store for singleton state (upstream registry, policy doc,
+ * approval queue, …). Each module flushes its whole state under a stable key on
+ * mutation and hydrates from it on first boot. Never throws.
+ */
+export function saveState(key: string, value: unknown): void {
+  const s = state();
+  if (!s.db) return;
+  try {
+    s.db
+      .prepare("INSERT OR REPLACE INTO kv (key, json) VALUES (?, ?)")
+      .run(key, JSON.stringify(value));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadState<T>(key: string): T | null {
+  const s = state();
+  if (!s.db) return null;
+  try {
+    const row = s.db.prepare("SELECT json FROM kv WHERE key = ?").get(key) as
+      | { json: string }
+      | undefined;
+    return row ? (JSON.parse(row.json) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Drop a snapshot key (used by per-module reset paths). */
+export function clearState(key: string): void {
+  const s = state();
+  if (!s.db) return;
+  try {
+    s.db.prepare("DELETE FROM kv WHERE key = ?").run(key);
   } catch {
     // ignore
   }
