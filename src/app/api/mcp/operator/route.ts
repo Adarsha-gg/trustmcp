@@ -14,7 +14,7 @@ import { requireOperator } from "@/lib/operator-auth";
 import { shieldSnapshot } from "@/lib/poisoning";
 import type { PolicyPatch } from "@/lib/policy";
 import { replayPolicyPatch } from "@/lib/replay";
-import { commitWriteback, reputationSnapshot } from "@/lib/reputation";
+import { commitAndSubmitWriteback, reputationSnapshot } from "@/lib/reputation";
 import { inspectAgent, evaluateAgent } from "@/lib/trust";
 import {
   addUpstream as addApiUpstream,
@@ -169,9 +169,9 @@ const TOOLS: OpTool[] = [
     name: "commit_writeback",
     description: "Commit pending behavioral signals back to the reputation graph as hash-chained ERC-8004 feedback.",
     inputSchema: obj({}),
-    run: () => {
-      const r = commitWriteback();
-      return { committed: r.committed, chainHead: reputationSnapshot().chainHead };
+    run: async () => {
+      const r = await commitAndSubmitWriteback();
+      return { committed: r.committed, submissions: r.submissions, chainHead: reputationSnapshot().chainHead };
     },
   },
   {

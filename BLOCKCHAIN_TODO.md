@@ -27,7 +27,7 @@ return for a real chain call behind a stable interface.
 | # | Task | Owner | Status | Owns these files |
 |---|------|-------|--------|------------------|
 | 1 | x402 real USDC settlement | **Claude** | IN-PROGRESS (awaiting faucet funding) | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
-| 2 | ERC-8004 reputation write-back on-chain | **Codex** | TODO | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
+| 2 | ERC-8004 reputation write-back on-chain | **Codex** | REVIEW (awaiting registry live test) | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
 | 3 | Audit-log root anchoring on-chain | _unassigned_ | TODO | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
 | 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
@@ -50,20 +50,22 @@ settler submits + pays gas, returns a real Basescan tx.
 - [ ] confirm a paid tool call through `/api/mcp` settles on-chain end to end
 - **Accept:** a real Basescan tx hash appears in a settled Decision's `payment.txHash`.
 
-### 2. ERC-8004 reputation write-back on-chain — Codex — TODO
+### 2. ERC-8004 reputation write-back on-chain — Codex — REVIEW
 Today `commitWriteback()` in `reputation.ts` stages ERC-8004 feedback + a SHA-256
 hash chain but never submits. Make it write on-chain.
-- [ ] New `src/lib/erc8004.ts`: viem contract wrapper for an ERC-8004 reputation
+- [x] New `src/lib/erc8004.ts`: viem contract wrapper for an ERC-8004 reputation
       registry (address from `ERC8004_REGISTRY` env). Import generic clients from
       `chain.ts` — do NOT edit `chain.ts` unless announced in the log.
-- [ ] In `reputation.ts`, add a `submitWriteback(entry)` that calls the registry
+- [x] In `reputation.ts`, add a `submitWriteback(entry)` that calls the registry
       with the existing `feedback` payload + `snapshotHash`/`previousHash`.
       Keep the in-memory staging path working when no registry is configured.
-- [ ] `scripts/reputation-submit.ts`: commit + submit one batch, print tx link.
+- [x] `scripts/reputation-submit.ts`: commit + submit one batch, print tx link.
 - **Accept:** a writeback entry produces a real on-chain tx; offline mode unaffected.
 - **Note:** if no public ERC-8004 registry is handy on Base Sepolia, deploy a
   minimal `submitFeedback(address agent, uint8 score, bytes32 snapshotHash)`
   stub contract and record its address in `.env` + the log.
+  Implementation is ready; live acceptance still needs `ERC8004_REGISTRY` and a
+  funded settler key in `.env`.
 
 ### 3. Audit-log root anchoring — unassigned — TODO
 `buildAuditExport()` in `audit.ts` hash-chains decisions to a `chainHead` that's
@@ -89,5 +91,5 @@ clickable Basescan links so the demo visibly shows real on-chain settlement.
 
 ## Suggested parallelization right now
 - **Claude:** finish #1 (just needs funding + the live test).
-- **Codex:** start #2 (ERC-8004 write-back) — fully independent files.
+- **Codex:** #2 implementation is in review — run the live submit once a registry is configured.
 - After both land, whoever's free takes #3, then #5 ties the UI together.
