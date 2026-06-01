@@ -243,8 +243,8 @@
                 "plugin": {
                   "kind": "LogfireTimeSeriesQuery",
                   "spec": {
-                    "query": "SELECT time_bucket($resolution, start_timestamp) AS x, attributes->>'outcome' AS outcome, count() AS n FROM records WHERE span_name='gateway.decision' GROUP BY x, outcome ORDER BY x",
-                    "groupBy": ["outcome"]
+                    "query": "SELECT time_bucket('1 minute', start_timestamp) AS x, attributes->>'outcome' AS outcome, count() AS n FROM records WHERE span_name='gateway.decision' GROUP BY x, outcome ORDER BY x",
+                    "groupBy": "outcome"
                   }
                 }
               }

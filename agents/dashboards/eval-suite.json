@@ -1,0 +1,173 @@
+{
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "trustmcp-eval-suite"
+  },
+  "spec": {
+    "display": {
+      "name": "TrustMCP — Eval Suite Health",
+      "description": "pydantic-evals scoring of the gateway's trust/guardrail decisions. Built on span_name='case: {case_name}' (otel_scope_name='pydantic-evals'). Generate data with: uv run trustmcp-evals (gateway up in mock mode)."
+    },
+    "duration": "6h",
+    "refreshInterval": "0s",
+    "variables": [],
+    "panels": {
+      "header": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "About" },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "# TrustMCP — Eval Suite Health\n\n**Does the gateway block the right things?** 16 `pydantic-evals` cases assert the exact decision per agent/tool: trust floors, guardrail injection/SQLi blocks, the x402 payment wall, human-approval pauses, and the first-seen sandbox.\n\nEach case runs two evaluators — **DecisionMatches** (allow/deny correct?) and **BlockReasonMatches** (blocked for the right reason?). A case passes only when both are true.\n\n_Run it:_ `uv run trustmcp-evals` (gateway up in mock mode)."
+            }
+          }
+        }
+      },
+      "totalCases": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Cases" },
+          "plugin": { "kind": "Values", "spec": { "calculation": "last" } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT count(*) AS value FROM records WHERE span_name='case: {case_name}'" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "passPct": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Pass rate" },
+          "plugin": { "kind": "Values", "spec": { "calculation": "last", "format": { "unit": "percent" } } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT 100.0 * count(*) FILTER (WHERE attributes->'assertions'->'DecisionMatches'->>'value'='true' AND attributes->'assertions'->'BlockReasonMatches'->>'value'='true') / nullif(count(*),0) AS value FROM records WHERE span_name='case: {case_name}'" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "failing": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Failing" },
+          "plugin": { "kind": "Values", "spec": { "calculation": "last" } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT count(*) FILTER (WHERE attributes->'assertions'->'DecisionMatches'->>'value'!='true' OR attributes->'assertions'->'BlockReasonMatches'->>'value'!='true') AS value FROM records WHERE span_name='case: {case_name}'" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "avgDur": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Avg case (s)" },
+          "plugin": { "kind": "Values", "spec": { "calculation": "last", "format": { "unit": "decimal", "decimalPlaces": 3 } } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT avg((attributes->>'task_duration')::double) AS value FROM records WHERE span_name='case: {case_name}'" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "passVsFail": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Pass vs Fail" },
+          "plugin": { "kind": "PieChart", "spec": { "calculation": "last" } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT CASE WHEN attributes->'assertions'->'DecisionMatches'->>'value'='true' AND attributes->'assertions'->'BlockReasonMatches'->>'value'='true' THEN 'pass' ELSE 'fail' END AS result, count(*) AS n FROM records WHERE span_name='case: {case_name}' GROUP BY result ORDER BY n DESC" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "casesByTool": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Cases by tool" },
+          "plugin": { "kind": "BarChart", "spec": { "calculation": "last" } },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT attributes->'inputs'->>'tool' AS tool, count(*) AS n FROM records WHERE span_name='case: {case_name}' GROUP BY tool ORDER BY n DESC LIMIT 20" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "caseTable": {
+        "kind": "Panel",
+        "spec": {
+          "display": { "name": "Per-case results" },
+          "plugin": { "kind": "Table", "spec": {} },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": { "query": "SELECT attributes->>'case_name' AS case, attributes->'inputs'->>'agent_id' AS agent_id, attributes->'inputs'->>'tool' AS tool, attributes->'expected_output'->>'allowed' AS expected_allow, attributes->'output'->>'allowed' AS actual_allow, attributes->'output'->>'blocked_by' AS blocked_by, attributes->'assertions'->'DecisionMatches'->>'value' AS decision_ok, attributes->'assertions'->'BlockReasonMatches'->>'value' AS reason_ok FROM records WHERE span_name='case: {case_name}' ORDER BY case LIMIT 50" }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": { "title": "Eval Suite" },
+          "items": [
+            { "x": 0, "y": 0, "width": 24, "height": 4, "content": { "$ref": "#/spec/panels/header" } },
+            { "x": 0, "y": 4, "width": 6, "height": 3, "content": { "$ref": "#/spec/panels/totalCases" } },
+            { "x": 6, "y": 4, "width": 6, "height": 3, "content": { "$ref": "#/spec/panels/passPct" } },
+            { "x": 12, "y": 4, "width": 6, "height": 3, "content": { "$ref": "#/spec/panels/failing" } },
+            { "x": 18, "y": 4, "width": 6, "height": 3, "content": { "$ref": "#/spec/panels/avgDur" } },
+            { "x": 0, "y": 7, "width": 8, "height": 7, "content": { "$ref": "#/spec/panels/passVsFail" } },
+            { "x": 8, "y": 7, "width": 16, "height": 7, "content": { "$ref": "#/spec/panels/casesByTool" } },
+            { "x": 0, "y": 14, "width": 24, "height": 9, "content": { "$ref": "#/spec/panels/caseTable" } }
+          ]
+        }
+      }
+    ]
+  }
+}

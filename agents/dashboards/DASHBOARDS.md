@@ -3,10 +3,23 @@
 Importable [Perses](https://perses.dev/) JSON dashboards for visualizing TrustMCP
 gateway telemetry in Logfire.
 
+> **Live now** in the `poc-hackathon-winner` Logfire project:
+> https://logfire-us.pydantic.dev/peterseelman5/poc-hackathon-winner/dashboards
+> — **TrustMCP — Gateway Decisions** and **TrustMCP — Eval Suite Health** were
+> created from `gateway-decisions.json` and `eval-suite.json` and verified against
+> real data (220 decisions, 16/16 eval cases passing).
+
 | File | What it shows |
 | --- | --- |
-| `gateway-decisions.json` | **Hero security dashboard.** Every trust-gate decision: allow/deny mix, what blocked each call, spend settled via x402, per-tool and per-agent breakdowns, the "malicious agents are 100% blocked" story, and a live denials table. |
-| `agent-runs.json` | **Best-effort** pydantic-ai agent/LLM observability: run + error counts, run-duration percentiles, tool-call volume, recent runs. |
+| `gateway-decisions.json` | **Hero security dashboard (LIVE).** Every trust-gate decision: allow/deny mix, what blocked each call, spend settled via x402, per-tool and per-agent breakdowns, the "malicious agents are 100% blocked" story, and a live denials table. |
+| `eval-suite.json` | **Eval suite health (LIVE).** 16 pydantic-evals cases scoring the gateway: pass rate, per-case expected-vs-actual table, both assertions, cases by tool. |
+| `agent-runs.json` | **Best-effort** pydantic-ai agent/LLM observability: run + error counts, run-duration percentiles, tool-call volume, recent runs. Populates once you run the real agent (`uv run trustmcp-agent --scenario ...`); empty until then. |
+
+> **Note on time-series panels:** `gateway-decisions.json` uses a literal
+> `time_bucket('1 minute', …)` because Logfire's dashboard-create API validates the
+> query at create time, where the adaptive `$resolution` variable isn't bound. After
+> import you can switch the bucket to `$resolution` in the UI for resolution that
+> adapts to the selected time range.
 
 ## How to import
 
