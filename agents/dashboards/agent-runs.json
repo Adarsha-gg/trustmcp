@@ -1,0 +1,340 @@
+{
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "trustmcp-agent-runs"
+  },
+  "spec": {
+    "display": {
+      "name": "TrustMCP — Agent Runs (pydantic-ai)",
+      "description": "Best-effort pydantic-ai + Logfire agent/LLM observability. Assumes agent-run spans have span_name='agent run', tool-call spans match 'running tool%', and model-request spans match 'chat %'. Relies on the core 'duration' (seconds) and 'is_exception' columns, which are reliable regardless of instrumentation version. See DASHBOARDS.md for assumptions."
+    },
+    "duration": "1h",
+    "refreshInterval": "0s",
+    "variables": [],
+    "panels": {
+      "header": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "About"
+          },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "# TrustMCP — Agent Runs (pydantic-ai)\n\n**Best-effort** LLM/agent observability for the pydantic-ai agents under `agents/`. pydantic-ai instruments Logfire automatically when `logfire.instrument_pydantic_ai()` is enabled.\n\n**Assumptions (see DASHBOARDS.md):**\n- Agent-run spans: `span_name = 'agent run'`.\n- Tool-call spans: `span_name LIKE 'running tool%'`.\n- Model-request spans: `span_name LIKE 'chat %'`.\n- Always-reliable columns: `duration` (seconds) and `is_exception`.\n\nIf your pydantic-ai/Logfire version names spans differently, adjust the `LIKE` patterns. The gateway decision telemetry lives on a separate dashboard (`gateway-decisions.json`, filtering `span_name='gateway.decision'`)."
+            }
+          }
+        }
+      },
+      "runCount": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Agent runs"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count() AS value FROM records WHERE span_name = 'agent run'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "errorCount": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Agent-run errors"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count(*) FILTER (WHERE is_exception) AS value FROM records WHERE span_name = 'agent run'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "toolCallCount": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Tool calls"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count() AS value FROM records WHERE span_name LIKE 'running tool%'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "modelRequestCount": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Model requests"
+          },
+          "plugin": {
+            "kind": "Values",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT count() AS value FROM records WHERE span_name LIKE 'chat %'"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "runDurationPercentiles": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Run duration p50 / p95 (s) over time"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {
+              "legend": {
+                "position": "bottom"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT time_bucket($resolution, start_timestamp) AS x, approx_percentile_cont(duration, 0.5) AS p50, approx_percentile_cont(duration, 0.95) AS p95 FROM records WHERE span_name = 'agent run' GROUP BY x ORDER BY x"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "toolCallVolume": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Tool-call volume by span"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT span_name, count() AS n FROM records WHERE span_name LIKE 'running tool%' GROUP BY span_name ORDER BY n DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "spanMix": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Agent span mix"
+          },
+          "plugin": {
+            "kind": "PieChart",
+            "spec": {
+              "calculation": "last"
+            }
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT span_name, count() AS n FROM records WHERE span_name = 'agent run' OR span_name LIKE 'running tool%' OR span_name LIKE 'chat %' GROUP BY span_name ORDER BY n DESC LIMIT 20"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "recentRuns": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Recent agent runs (newest first)"
+          },
+          "plugin": {
+            "kind": "Table",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "NonTimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "LogfireNonTimeSeriesQuery",
+                  "spec": {
+                    "query": "SELECT start_timestamp AS time, span_name, duration AS duration_s, is_exception AS errored, trace_id FROM records WHERE span_name = 'agent run' ORDER BY start_timestamp DESC LIMIT 50"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Agent Runs"
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 24,
+              "height": 5,
+              "content": {
+                "$ref": "#/spec/panels/header"
+              }
+            },
+            {
+              "x": 0,
+              "y": 5,
+              "width": 6,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/runCount"
+              }
+            },
+            {
+              "x": 6,
+              "y": 5,
+              "width": 6,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/errorCount"
+              }
+            },
+            {
+              "x": 12,
+              "y": 5,
+              "width": 6,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/toolCallCount"
+              }
+            },
+            {
+              "x": 18,
+              "y": 5,
+              "width": 6,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/modelRequestCount"
+              }
+            },
+            {
+              "x": 0,
+              "y": 8,
+              "width": 16,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/runDurationPercentiles"
+              }
+            },
+            {
+              "x": 16,
+              "y": 8,
+              "width": 8,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/spanMix"
+              }
+            },
+            {
+              "x": 0,
+              "y": 15,
+              "width": 24,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/toolCallVolume"
+              }
+            },
+            {
+              "x": 0,
+              "y": 22,
+              "width": 24,
+              "height": 9,
+              "content": {
+                "$ref": "#/spec/panels/recentRuns"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
