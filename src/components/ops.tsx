@@ -1,6 +1,7 @@
 "use client";
 
 import { useGateway, type IncidentMode } from "./store";
+import { TxLink } from "./ui";
 
 const INCIDENT_OPTS: { id: IncidentMode; label: string; desc: string }[] = [
   { id: "normal", label: "Normal", desc: "Full pipeline — trust, guardrails, x402, execute." },
@@ -10,6 +11,12 @@ const INCIDENT_OPTS: { id: IncidentMode; label: string; desc: string }[] = [
 
 export function OpsPanel() {
   const g = useGateway();
+
+  // Real on-chain x402 settlements (Base Sepolia) surfaced from the decision log.
+  const onchainSettled = g.decisions.filter(
+    (d) => d.payment?.network === "base-sepolia" && d.payment?.txHash,
+  );
+  const latestSettlement = onchainSettled[0]?.payment;
 
   return (
     <section className="section" id="ops" style={{ paddingTop: 48, paddingBottom: 48 }}>
@@ -23,6 +30,17 @@ export function OpsPanel() {
             <div className="col gap-12 mt-12">
               <Row k="Trust mode" v={g.mode} />
               <Row k="Chain" v={g.chain} />
+              <Row
+                k="x402 settlement"
+                v={onchainSettled.length ? `LIVE · ${onchainSettled.length} on-chain · Base Sepolia` : "mock · no on-chain settlements yet"}
+                c={onchainSettled.length ? "var(--green)" : "var(--text-2)"}
+              />
+              {latestSettlement && (
+                <div className="between">
+                  <span className="mono dimmer" style={{ fontSize: 11 }}>latest tx</span>
+                  <TxLink network={latestSettlement.network} txHash={latestSettlement.txHash} />
+                </div>
+              )}
               <Row
                 k="Valiron operator"
                 v={g.operator ? "ENABLED · billing active" : "disabled · local trust layer"}

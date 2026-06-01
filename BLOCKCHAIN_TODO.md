@@ -30,7 +30,7 @@ return for a real chain call behind a stable interface.
 | 2 | ERC-8004 reputation write-back on-chain | **Codex** + Claude (deploy) | ✅ DONE — live registry `0x0FCf…ED71`, feedback tx confirmed | `src/lib/reputation.ts`, `src/lib/erc8004.ts`, `scripts/reputation-*.ts`, `contracts/TrustMcpReputation.sol`, `scripts/deploy-reputation-registry.ts` |
 | 3 | Audit-log root anchoring on-chain | **Codex** | ✅ DONE — anchors audit root on Base Sepolia | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
-| 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
+| 5 | UI: surface real tx hashes + Basescan links | **Claude** | ✅ DONE — feed rows + ops panel link to Basescan | `src/components/ui.tsx`, `src/components/ops.tsx` |
 
 ## What is left
 
