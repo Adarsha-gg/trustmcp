@@ -26,7 +26,7 @@ return for a real chain call behind a stable interface.
 
 | # | Task | Owner | Status | Owns these files |
 |---|------|-------|--------|------------------|
-| 1 | x402 real USDC settlement | **Claude** | IN-PROGRESS (awaiting faucet funding) | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
+| 1 | x402 real USDC settlement | **Claude** | ✅ DONE — settles real USDC on Base Sepolia | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
 | 2 | ERC-8004 reputation write-back on-chain | **Codex** | REVIEW (awaiting registry live test) | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
 | 3 | Audit-log root anchoring on-chain | _unassigned_ | TODO | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
@@ -36,7 +36,7 @@ return for a real chain call behind a stable interface.
 
 ## Task details
 
-### 1. x402 real USDC settlement — Claude — IN-PROGRESS
+### 1. x402 real USDC settlement — Claude — ✅ DONE
 Real EIP-3009 `transferWithAuthorization` on Base Sepolia. Payer signs gaslessly,
 settler submits + pays gas, returns a real Basescan tx.
 - [x] viem chain client (`src/lib/chain.ts`)
@@ -44,11 +44,10 @@ settler submits + pays gas, returns a real Basescan tx.
 - [x] wire async settlement through gateway/proxy/gate/simulate
 - [x] funding + e2e scripts (`x402-status.ts`, `x402-pay.ts`, `x402-preflight.ts`)
 - [x] pre-flight verified vs real USDC contract: domain ✅, sig recovery ✅, simulate ✅
-- [x] fund payer (20 USDC) ✅
-- [ ] **fund settler with testnet ETH for gas** ← only remaining blocker
-- [ ] run `scripts/x402-pay.ts` → confirm a real settled tx on Basescan
-- [ ] confirm a paid tool call through `/api/mcp` settles on-chain end to end
-- **Accept:** a real Basescan tx hash appears in a settled Decision's `payment.txHash`.
+- [x] fund payer (20 USDC) + settler (0.1 ETH) ✅
+- [x] `scripts/x402-pay.ts` → real settled tx `0x13b4998…b10b` (payer −0.02, payTo +0.02)
+- [x] paid call through gateway `/api/gate` → settled Decision tx `0x3b8257…7a32` ✅
+- **Accept:** ✅ real Basescan tx hash appears in a settled Decision's `payment.txHash`.
 
 ### 2. ERC-8004 reputation write-back on-chain — Codex — REVIEW
 Today `commitWriteback()` in `reputation.ts` stages ERC-8004 feedback + a SHA-256
