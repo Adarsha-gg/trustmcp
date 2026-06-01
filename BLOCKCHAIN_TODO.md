@@ -34,15 +34,8 @@ return for a real chain call behind a stable interface.
 
 ## What is left
 
-1. **Finish Task #2 live acceptance:** configure `ERC8004_REGISTRY` in `.env`
-   and run `npx tsx scripts/reputation-submit.ts <agentAddress>` until it prints
-   a real Basescan tx. If no public ERC-8004 registry is available on Base
-   Sepolia, deploy the minimal `submitFeedback(address agent, uint8 score,
-   bytes32 snapshotHash)` stub first.
-2. **Optional Task #4 ZK stretch:** move the ZK prover client-side or add an
-   on-chain verifier. Skip this if time is tight.
-3. **Finish Task #5 UI polish:** surface real tx hashes and Basescan links in
-   `activity.tsx` and `ops.tsx` after #2/#3 can produce tx hashes.
+1. **Optional Task #4 ZK stretch:** move the ZK prover client-side, add stronger
+   unlinkability, or add an on-chain verifier. Skip this if time is tight.
 
 ---
 
@@ -61,7 +54,7 @@ settler submits + pays gas, returns a real Basescan tx.
 - [x] paid call through gateway `/api/gate` → settled Decision tx `0x3b8257…7a32` ✅
 - **Accept:** ✅ real Basescan tx hash appears in a settled Decision's `payment.txHash`.
 
-### 2. ERC-8004 reputation write-back on-chain — Codex — REVIEW
+### 2. ERC-8004 reputation write-back on-chain — Codex + Claude — ✅ DONE
 Today `commitWriteback()` in `reputation.ts` stages ERC-8004 feedback + a SHA-256
 hash chain but never submits. Make it write on-chain.
 - [x] New `src/lib/erc8004.ts`: viem contract wrapper for an ERC-8004 reputation
@@ -71,12 +64,15 @@ hash chain but never submits. Make it write on-chain.
       with the existing `feedback` payload + `snapshotHash`/`previousHash`.
       Keep the in-memory staging path working when no registry is configured.
 - [x] `scripts/reputation-submit.ts`: commit + submit one batch, print tx link.
-- **Accept:** a writeback entry produces a real on-chain tx; offline mode unaffected.
+- [x] `contracts/TrustMcpReputation.sol` + `scripts/deploy-reputation-registry.ts`:
+      deploy a Base Sepolia registry compatible with the rich `submitFeedback`
+      ABI.
+- **Accept:** ✅ writeback entry produced feedback tx `0x3bbe0617…502a` against
+  registry `0x0FCfBbAD2CB3CbD73969eB1ef89A191E82BaED71`; offline mode
+  unaffected.
 - **Note:** if no public ERC-8004 registry is handy on Base Sepolia, deploy a
   minimal `submitFeedback(address agent, uint8 score, bytes32 snapshotHash)`
   stub contract and record its address in `.env` + the log.
-  Implementation is ready; live acceptance still needs `ERC8004_REGISTRY` and a
-  funded settler key in `.env`.
 
 ### 3. Audit-log root anchoring — Codex — ✅ DONE
 `buildAuditExport()` in `audit.ts` hash-chains decisions to a `chainHead` that's
@@ -93,18 +89,21 @@ never committed. Anchor that root on-chain (cheap, fast win).
 prover client-side, or add an on-chain verifier. Lower priority; skip if short on
 time.
 
-### 5. UI: real tx hashes + Basescan links — unassigned — TODO
+### 5. UI: real tx hashes + Basescan links — Claude — ✅ DONE
 Once #1–#3 land, surface the real `txHash` in the activity log and ops panels as
 clickable Basescan links so the demo visibly shows real on-chain settlement.
-- [ ] `activity.tsx`: render `payment.txHash` as a Basescan link.
-- [ ] `ops.tsx`: show settlement/anchor tx links.
-- **Depends on:** #1 (and ideally #2/#3) landing first.
+- [x] `ui.tsx`: add `explorerTxUrl()` + `TxLink`, guarded to real
+      `base-sepolia` tx hashes only.
+- [x] `activity.tsx` / feed rows: render settled `payment.txHash` as a Basescan
+      link.
+- [x] `ops.tsx`: show live x402 settlement count and latest tx link.
+- **Accept:** ✅ dashboard surfaces real Basescan links for live settlement
+  decisions.
 
 ---
 
 ## Suggested parallelization right now
-- **Codex/next available:** finish #2 live acceptance once an ERC-8004 registry
-  address is configured.
-- **Next build task:** take #5 now that #1 and #3 produce real tx hashes.
-- **Optional stretch:** take #4 only if there is time after the demo-visible tx
-  links are wired.
+- **Only remaining blockchain-lane work:** optional #4 ZK stretch.
+- **Recommended ZK order:** client-side prover first, then unlinkable
+  presentations, then an on-chain verifier if the demo needs a contract-facing
+  proof story.
