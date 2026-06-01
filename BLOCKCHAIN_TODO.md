@@ -1,0 +1,91 @@
+# Blockchain Lane — Task Board
+
+Goal: turn TrustMCP's mocked money/identity layer into **real on-chain actions on
+Base Sepolia**. The shape already exists in code; each task swaps a fake `0x…`
+return for a real chain call behind a stable interface.
+
+> Two agents work this board in parallel: **Claude** and **Codex**. To avoid
+> collisions, each task lists the **files it owns**. Do NOT edit a file owned by
+> another in-flight task — coordinate through `PROGRESS_LOG.md` instead.
+> **Before starting a task:** add a `START` line to `PROGRESS_LOG.md`.
+> **After finishing:** add a `DONE` line and update the status box below.
+
+## Status legend
+`TODO` · `IN-PROGRESS` · `BLOCKED` · `REVIEW` · `DONE`
+
+## Shared rules
+- Run `npm run build` after any code change; it must pass.
+- Real chain config lives in `.env` (gitignored). Never commit keys.
+- Generic viem clients live in `src/lib/chain.ts`. **Read** from it freely;
+  if you must **add** to it, announce in the log first (it's the one shared file).
+- One task = one focused commit on the `blockchain` branch. Do not merge to `main`.
+
+---
+
+## Status board
+
+| # | Task | Owner | Status | Owns these files |
+|---|------|-------|--------|------------------|
+| 1 | x402 real USDC settlement | **Claude** | IN-PROGRESS (awaiting faucet funding) | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
+| 2 | ERC-8004 reputation write-back on-chain | **Codex** | TODO | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
+| 3 | Audit-log root anchoring on-chain | _unassigned_ | TODO | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
+| 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
+| 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
+
+---
+
+## Task details
+
+### 1. x402 real USDC settlement — Claude — IN-PROGRESS
+Real EIP-3009 `transferWithAuthorization` on Base Sepolia. Payer signs gaslessly,
+settler submits + pays gas, returns a real Basescan tx.
+- [x] viem chain client (`src/lib/chain.ts`)
+- [x] async `encodePayment` (EIP-712 sign) + `verifyAndSettle` (on-chain) in `x402.ts`
+- [x] wire async settlement through gateway/proxy/gate/simulate
+- [x] funding + e2e scripts (`x402-status.ts`, `x402-pay.ts`)
+- [ ] **fund payer (USDC) + settler (ETH) via faucets**
+- [ ] run `scripts/x402-pay.ts` → confirm a real settled tx on Basescan
+- [ ] confirm a paid tool call through `/api/mcp` settles on-chain end to end
+- **Accept:** a real Basescan tx hash appears in a settled Decision's `payment.txHash`.
+
+### 2. ERC-8004 reputation write-back on-chain — Codex — TODO
+Today `commitWriteback()` in `reputation.ts` stages ERC-8004 feedback + a SHA-256
+hash chain but never submits. Make it write on-chain.
+- [ ] New `src/lib/erc8004.ts`: viem contract wrapper for an ERC-8004 reputation
+      registry (address from `ERC8004_REGISTRY` env). Import generic clients from
+      `chain.ts` — do NOT edit `chain.ts` unless announced in the log.
+- [ ] In `reputation.ts`, add a `submitWriteback(entry)` that calls the registry
+      with the existing `feedback` payload + `snapshotHash`/`previousHash`.
+      Keep the in-memory staging path working when no registry is configured.
+- [ ] `scripts/reputation-submit.ts`: commit + submit one batch, print tx link.
+- **Accept:** a writeback entry produces a real on-chain tx; offline mode unaffected.
+- **Note:** if no public ERC-8004 registry is handy on Base Sepolia, deploy a
+  minimal `submitFeedback(address agent, uint8 score, bytes32 snapshotHash)`
+  stub contract and record its address in `.env` + the log.
+
+### 3. Audit-log root anchoring — unassigned — TODO
+`buildAuditExport()` in `audit.ts` hash-chains decisions to a `chainHead` that's
+never committed. Anchor that root on-chain (cheap, fast win).
+- [ ] New `src/lib/anchor.ts`: write `chainHead` to a tiny anchor contract or an
+      EAS attestation on Base Sepolia. Reuse `settlerWallet()` from `chain.ts`.
+- [ ] `scripts/anchor-audit.ts`: anchor the current head, print tx link.
+- **Accept:** audit export returns an on-chain `anchorTx` for its `chainHead`.
+
+### 4. ZK on-chain / client-side verifier — unassigned — STRETCH
+`zk-trust.ts` already does real Schnorr + Ed25519 server-side. Stretch: move the
+prover client-side, or add an on-chain verifier. Lower priority; skip if short on
+time.
+
+### 5. UI: real tx hashes + Basescan links — unassigned — TODO
+Once #1–#3 land, surface the real `txHash` in the activity log and ops panels as
+clickable Basescan links so the demo visibly shows real on-chain settlement.
+- [ ] `activity.tsx`: render `payment.txHash` as a Basescan link.
+- [ ] `ops.tsx`: show settlement/anchor tx links.
+- **Depends on:** #1 (and ideally #2/#3) landing first.
+
+---
+
+## Suggested parallelization right now
+- **Claude:** finish #1 (just needs funding + the live test).
+- **Codex:** start #2 (ERC-8004 write-back) — fully independent files.
+- After both land, whoever's free takes #3, then #5 ties the UI together.
