@@ -18,6 +18,8 @@ agent can do right now, at runtime, before each MCP tool call.**
 > **One-click deploy** spins up your own gateway. Then register any HTTPS API in
 > the UI (or `POST /api/upstreams`) and it's instantly trust-gated + x402-priced
 > at `https://<your-deploy>/api/gateway/<id>/<path>`.
+> For demos, keep paid tools tiny: `get_market_data` can settle a real Base
+> Sepolia x402 payment at `0.001` USDC while still proving the full flow.
 
 **The identity & reputation layer for MCP tool calls.** TrustMCP sits in front of
 your [Model Context Protocol](https://modelcontextprotocol.io) tools and scores
