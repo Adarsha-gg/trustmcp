@@ -23,7 +23,7 @@ function argsFor(agentId: string): Record<string, unknown> {
 }
 
 // Everyone "funds" their wallet except the broke agent (who hits the 402 wall).
-function paymentFor(agentId: string): string | null {
+async function paymentFor(agentId: string): Promise<string | null> {
   if (agentId === "broke-agent") return null;
   return encodePayment(1.0, agentId);
 }
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "agentId and target are required" }, { status: 400 });
   }
 
-  const payment = paymentFor(agentId);
+  const payment = await paymentFor(agentId);
 
   if (kind === "api") {
     const upstream = getUpstream(target);
