@@ -2,6 +2,7 @@
 
 import { GatewayProvider } from "@/components/store";
 import { Footer, Header, Hero, TierStrip } from "@/components/chrome";
+import { Gauntlet } from "@/components/gauntlet";
 import { Simulator } from "@/components/simulator";
 import { ByoApi } from "@/components/byoapi";
 import { Activity } from "@/components/activity";
@@ -23,6 +24,7 @@ export default function Page() {
       <Header />
       <Hero />
       <TierStrip />
+      <Gauntlet />
       <CliConnect />
       <PassportPanel />
       <OnboardingPanel />

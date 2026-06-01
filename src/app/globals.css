@@ -47,6 +47,7 @@
   --radius: 14px;
   --radius-sm: 10px;
   --radius-lg: 20px;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   --sans: var(--font-space), "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --mono: var(--font-jbmono), "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
