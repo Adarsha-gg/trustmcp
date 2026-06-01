@@ -14,12 +14,18 @@ allowed or denied the call.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+
+try:
+    import logfire
+except ImportError:  # telemetry is optional
+    logfire = None  # type: ignore[assignment]
 
 
 @dataclass
@@ -125,11 +131,17 @@ class GatewayClient:
         auto_pay: bool = True,
         pay_budget_usd: float = 100.0,
         trust_proof: str | None = None,
+        span_attributes: dict[str, Any] | None = None,
     ) -> GatewayResult:
         """Invoke a protected tool through the full trust pipeline.
 
         If the tool is paid and `auto_pay` is on, a 402 challenge is satisfied with
         a mock x402 payment (capped by `pay_budget_usd`) and the call is retried once.
+
+        Emits one structured `gateway.decision` Logfire span per call (with duration),
+        so the gateway dashboards see every decision uniformly — whether the call came
+        from a real agent, the eval suite, or the traffic generator. `span_attributes`
+        adds extra dashboard dimensions (e.g. agent label, archetype).
         """
         headers: dict[str, str] = {}
         if trust_proof:
@@ -138,20 +150,41 @@ class GatewayClient:
             headers["x-agent-id"] = agent_id
 
         params = {"name": name, "arguments": arguments}
-        data = await self._rpc("tools/call", params, headers)
-        result = self._parse(agent_id, name, data)
 
-        if not result.allowed and result.code == 402 and auto_pay:
-            required = self._required_amount(result)
-            if required is not None and required <= pay_budget_usd:
-                pay_headers = dict(headers)
-                pay_headers["x-payment"] = _encode_payment(required, payer=agent_id)
-                data2 = await self._rpc("tools/call", params, pay_headers)
-                result = self._parse(agent_id, name, data2)
-                if result.allowed:
-                    result.paid = True
+        span_cm = (
+            logfire.span("gateway.decision", tool=name, agent_id=agent_id, **(span_attributes or {}))
+            if logfire is not None
+            else contextlib.nullcontext()
+        )
+        with span_cm as span:
+            data = await self._rpc("tools/call", params, headers)
+            result = self._parse(agent_id, name, data)
 
-        return result
+            if not result.allowed and result.code == 402 and auto_pay:
+                required = self._required_amount(result)
+                if required is not None and required <= pay_budget_usd:
+                    pay_headers = dict(headers)
+                    pay_headers["x-payment"] = _encode_payment(required, payer=agent_id)
+                    data2 = await self._rpc("tools/call", params, pay_headers)
+                    result = self._parse(agent_id, name, data2)
+                    if result.allowed:
+                        result.paid = True
+
+            if span is not None:
+                span.set_attributes(
+                    {
+                        "outcome": "allow" if result.allowed else "deny",
+                        "allowed": result.allowed,
+                        "blocked_by": result.blocked_by or ("none" if result.allowed else "unknown"),
+                        "tier": result.tier or "unknown",
+                        "score": result.score if result.score is not None else -1,
+                        "price": float(result.price) if result.price is not None else 0.0,
+                        "paid": result.paid,
+                        "code": result.code or 0,
+                        "message": result.message or "",
+                    }
+                )
+            return result
 
     @staticmethod
     def _required_amount(result: GatewayResult) -> float | None:

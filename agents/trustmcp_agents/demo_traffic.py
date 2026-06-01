@@ -25,7 +25,7 @@ from typing import Any
 
 from . import observability
 from .config import get_settings
-from .gateway import GatewayClient, GatewayResult
+from .gateway import GatewayClient
 
 try:
     import logfire
@@ -80,39 +80,9 @@ TRAFFIC: list[Traffic] = [
 ]
 
 
-def _emit(t: Traffic, r: GatewayResult) -> None:
-    """Record one decision as a structured span (no-op if logfire unavailable)."""
-    attrs = {
-        "tool": t.tool,
-        "agent_id": t.agent_id,
-        "agent": t.label,
-        "archetype": t.archetype,
-        "risk": _RISK.get(t.tool, "UNKNOWN"),
-        "outcome": "allow" if r.allowed else "deny",
-        "allowed": r.allowed,
-        "blocked_by": r.blocked_by or ("none" if r.allowed else "unknown"),
-        "tier": r.tier or "unknown",
-        "score": r.score if r.score is not None else -1,
-        "price": float(r.price) if r.price is not None else 0.0,
-        "paid": r.paid,
-        "code": r.code or 0,
-        "message": r.message or "",
-    }
-    if logfire is None:
-        print(f"  {r.summary()}")
-        return
-    # A zero-duration span carrying the decision attributes; groups cleanly under
-    # span_name='gateway.decision' for the dashboards.
-    with logfire.span(
-        "gateway.decision",
-        _tags=["trustmcp", "gateway", t.archetype],
-        **attrs,
-    ):
-        if not r.allowed:
-            logfire.warn(
-                "gateway denied {tool} for {agent}: {blocked_by}",
-                tool=t.tool, agent=t.label, blocked_by=attrs["blocked_by"],
-            )
+def _span_attrs(t: Traffic) -> dict[str, str]:
+    """Extra dashboard dimensions attached to the client's gateway.decision span."""
+    return {"agent": t.label, "archetype": t.archetype, "risk": _RISK.get(t.tool, "UNKNOWN")}
 
 
 async def generate(rounds: int) -> dict[str, int]:
@@ -124,8 +94,11 @@ async def generate(rounds: int) -> dict[str, int]:
         for rnd in range(1, rounds + 1):
             await client.reset()  # clean slate each round so reasons are canonical
             for t in TRAFFIC:
-                res = await client.call_tool(t.agent_id, t.tool, t.args, auto_pay=t.auto_pay)
-                _emit(t, res)
+                res = await client.call_tool(
+                    t.agent_id, t.tool, t.args,
+                    auto_pay=t.auto_pay, span_attributes=_span_attrs(t),
+                )
+                print(f"  {res.summary()}")
                 counts["allow" if res.allowed else "deny"] += 1
                 if res.paid:
                     counts["paid"] += 1

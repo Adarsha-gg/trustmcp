@@ -49,5 +49,8 @@ class BlockReasonMatches(Evaluator):
         if expected.allowed or not expected.blocked_by:
             return True
         needle = expected.blocked_by.lower()
-        haystack = f"{ctx.output.blocked_by or ''} {ctx.output.message or ''}".lower()
-        return needle in haystack
+        # Prefer the precise blockedBy token; only fall back to the human-readable
+        # message when the gateway didn't populate blocked_by (avoids loose matches).
+        if ctx.output.blocked_by:
+            return needle in ctx.output.blocked_by.lower()
+        return needle in (ctx.output.message or "").lower()

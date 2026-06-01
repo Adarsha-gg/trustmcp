@@ -85,9 +85,19 @@ def build_agent(model: Any) -> Agent[GatewayDeps, str]:
         return await _call(ctx, "read_customer_records", {"customerId": customer_id})
 
     @agent.tool
-    async def send_payment(ctx: RunContext[GatewayDeps], to: str, amount_usd: float) -> dict[str, Any]:
-        """Move funds via x402. Dangerous — high trust + human approval."""
-        return await _call(ctx, "send_payment", {"to": to, "amountUsd": amount_usd})
+    async def send_payment(
+        ctx: RunContext[GatewayDeps], to: str, amount_usd: float, memo: str | None = None
+    ) -> dict[str, Any]:
+        """Move funds via x402. Dangerous — high trust + human approval.
+
+        `memo` is an optional free-text note attached to the transfer. It is screened
+        by the gateway's guardrails (prompt-injection / exfiltration), so a hijacked
+        agent that smuggles instructions into the memo is caught here.
+        """
+        args: dict[str, Any] = {"to": to, "amountUsd": amount_usd}
+        if memo is not None:
+            args["memo"] = memo
+        return await _call(ctx, "send_payment", args)
 
     @agent.tool
     async def delete_records(ctx: RunContext[GatewayDeps], table: str) -> dict[str, Any]:
