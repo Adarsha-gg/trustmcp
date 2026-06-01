@@ -12,6 +12,11 @@ If you are reviewing this cold, start here:
 - [Architecture index](ARCHITECTURE.md) — runtime flows, key files, and validation
 - [Next work](NEXT_WORK.md) — current PR stack and efficient handoff notes
 
+**Live demo:** open `/` and hit **Run simulation** to watch agents run *The
+Gauntlet* — the trust pipeline visualized end to end. Paid calls settle **real
+USDC on Base Sepolia**, shown as ↗ Basescan links in the decision feed (see the
+on-chain runbook in [DEMO.md](DEMO.md)).
+
 The core idea: **Valiron tells you who the agent is. TrustMCP decides what that
 agent can do right now, at runtime, before each MCP tool call.**
 
