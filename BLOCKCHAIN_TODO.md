@@ -28,7 +28,7 @@ return for a real chain call behind a stable interface.
 |---|------|-------|--------|------------------|
 | 1 | x402 real USDC settlement | **Claude** | ✅ DONE — settles real USDC on Base Sepolia | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
 | 2 | ERC-8004 reputation write-back on-chain | **Codex** | REVIEW (awaiting registry live test) | `src/lib/reputation.ts`, `src/lib/erc8004.ts` (new), `scripts/reputation-*.ts` (new) |
-| 3 | Audit-log root anchoring on-chain | _unassigned_ | TODO | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
+| 3 | Audit-log root anchoring on-chain | **Codex** | ✅ DONE — anchors audit root on Base Sepolia | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
 | 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
 | 5 | UI: surface real tx hashes + Basescan links | _unassigned_ | TODO | `src/components/activity.tsx`, `src/components/ops.tsx` |
 
@@ -39,12 +39,9 @@ return for a real chain call behind a stable interface.
    a real Basescan tx. If no public ERC-8004 registry is available on Base
    Sepolia, deploy the minimal `submitFeedback(address agent, uint8 score,
    bytes32 snapshotHash)` stub first.
-2. **Build Task #3 audit anchoring:** add `src/lib/anchor.ts`, add
-   `scripts/anchor-audit.ts`, and make the audit export return an `anchorTx`
-   for the current `chainHead`.
-3. **Optional Task #4 ZK stretch:** move the ZK prover client-side or add an
+2. **Optional Task #4 ZK stretch:** move the ZK prover client-side or add an
    on-chain verifier. Skip this if time is tight.
-4. **Finish Task #5 UI polish:** surface real tx hashes and Basescan links in
+3. **Finish Task #5 UI polish:** surface real tx hashes and Basescan links in
    `activity.tsx` and `ops.tsx` after #2/#3 can produce tx hashes.
 
 ---
@@ -81,13 +78,15 @@ hash chain but never submits. Make it write on-chain.
   Implementation is ready; live acceptance still needs `ERC8004_REGISTRY` and a
   funded settler key in `.env`.
 
-### 3. Audit-log root anchoring — unassigned — TODO
+### 3. Audit-log root anchoring — Codex — ✅ DONE
 `buildAuditExport()` in `audit.ts` hash-chains decisions to a `chainHead` that's
 never committed. Anchor that root on-chain (cheap, fast win).
-- [ ] New `src/lib/anchor.ts`: write `chainHead` to a tiny anchor contract or an
+- [x] New `src/lib/anchor.ts`: write `chainHead` to a tiny anchor contract or an
       EAS attestation on Base Sepolia. Reuse `settlerWallet()` from `chain.ts`.
-- [ ] `scripts/anchor-audit.ts`: anchor the current head, print tx link.
-- **Accept:** audit export returns an on-chain `anchorTx` for its `chainHead`.
+- [x] `scripts/anchor-audit.ts`: anchor the current head, print tx link.
+- **Accept:** ✅ audit export returns on-chain `anchorTx`
+  `0xf1d213ff…11865` for `chainHead`
+  `f4f3da29…1a2a6e9` via `/api/audit?limit=5&anchor=true`.
 
 ### 4. ZK on-chain / client-side verifier — unassigned — STRETCH
 `zk-trust.ts` already does real Schnorr + Ed25519 server-side. Stretch: move the
@@ -106,6 +105,6 @@ clickable Basescan links so the demo visibly shows real on-chain settlement.
 ## Suggested parallelization right now
 - **Codex/next available:** finish #2 live acceptance once an ERC-8004 registry
   address is configured.
-- **Next unblocked build task:** start #3 audit anchoring; it is independent of
-  #2 except for sharing the funded settler key.
-- **Last integration task:** take #5 after #2/#3 produce real tx hashes.
+- **Next build task:** take #5 now that #1 and #3 produce real tx hashes.
+- **Optional stretch:** take #4 only if there is time after the demo-visible tx
+  links are wired.

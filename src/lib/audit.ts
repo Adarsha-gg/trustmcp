@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { anchorAuditRoot, type AnchorResult } from "./anchor";
 import { recentDecisions } from "./events";
 import type { Decision } from "./types";
 
@@ -16,6 +17,8 @@ export interface AuditExport {
   allowed: number;
   blocked: number;
   chainHead: string;
+  anchorTx?: string;
+  anchor?: AnchorResult;
   entries: AuditEntry[];
 }
 
@@ -44,5 +47,15 @@ export function buildAuditExport(limit = 100): AuditExport {
     blocked: entries.filter((e) => !e.decision.allow).length,
     chainHead: previousHash,
     entries,
+  };
+}
+
+export async function buildAndAnchorAuditExport(limit = 100): Promise<AuditExport> {
+  const audit = buildAuditExport(limit);
+  const anchor = await anchorAuditRoot(audit.chainHead);
+  return {
+    ...audit,
+    anchor,
+    anchorTx: anchor.state === "anchored" ? anchor.txHash : undefined,
   };
 }

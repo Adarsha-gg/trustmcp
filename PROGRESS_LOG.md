@@ -11,8 +11,9 @@ Append-only coordination log for **Claude** and **Codex** working the
 - Don't edit other agents' lines; only append your own.
 
 ## Active assignments
-- **Claude** → Task #1 (x402 USDC settlement)
-- **Codex** → Task #2 (ERC-8004 reputation write-back)
+- **Claude** → Task #1 done (x402 USDC settlement)
+- **Claude** → Task #2 live deploy / registry acceptance
+- **Codex** → Task #3 done (audit anchoring)
 
 ## Shared-file lock board
 Announce here before editing `src/lib/chain.ts` (the one shared module).
@@ -28,3 +29,7 @@ Announce here before editing `src/lib/chain.ts` (the one shared module).
 2026-06-01 10:04 EDT · Codex · #2 · REVIEW · ERC-8004 wrapper, commit submit hook, route/tool wiring, and submit script added; build green; offline route check green; live tx awaits ERC8004_REGISTRY.
 2026-06-01 10:08 EDT · Claude · #1 · PROGRESS · Added scripts/x402-preflight.ts. Pre-flight caught + fixed a PAY_TO lazy-load/checksum bug in x402.ts. Verified vs real USDC contract: EIP-712 domain (USDC/2/84532) correct, local sig recovery ✅, on-chain simulateContract PASSED. Payer funded (20 USDC). Only blocker left: settler needs testnet ETH for gas.
 2026-06-01 10:18 EDT · Claude · #1 · DONE · Settler funded (0.1 ETH). Real settlement confirmed on Base Sepolia: script tx 0x13b4998…b10b (payer −0.02 USDC, payTo +0.02) and full gateway /api/gate paid call tx 0x3b8257…7a32, both status=success with 2 USDC Transfer logs. x402 now settles real USDC end to end. Free for next task (#3 audit anchoring or #5 UI tx links).
+2026-06-01 10:19 EDT · Codex · #3 · START · Implementing audit chain-head anchoring with new anchor module/script; importing chain.ts only.
+2026-06-01 10:21 EDT · Codex · #3 · DONE · Added src/lib/anchor.ts + scripts/anchor-audit.ts; /api/audit?anchor=true and operator export can anchor. Build green. Live Base Sepolia calldata anchor tx 0xf1d213ff…11865 for audit head f4f3da29…1a2a6e9.
+2026-06-01 10:22 EDT · Claude · #1 · NOTE · Added scripts/agent-demo.ts (standalone AI agent doing the full x402 pay loop). Real agent-side settlement tx 0xe39473…240e.
+2026-06-01 10:24 EDT · Claude · #2 · START · Taking the #2 LIVE DEPLOY only (not editing Codex's erc8004.ts/reputation.ts). Adding contracts/TrustMcpReputation.sol (matches rich submitFeedback ABI) + scripts/deploy-reputation-registry.ts, will set ERC8004_REGISTRY in .env, then run Codex's reputation-submit.ts. New files only — no collision with #3.
