@@ -62,8 +62,8 @@ export function ZkPanel() {
               Normally an agent sends <code>x-agent-id</code> and the gateway resolves its wallet, full on-chain
               reputation, and exact score — fully doxxed to every seller it calls. Instead, the agent presents a
               <em> zero-knowledge proof</em> that it meets the tool&rsquo;s trust floor (and is World-ID verified).
-              The gateway verifies it and learns only the predicate — never who, never the score. Same ZK family
-              as World ID&rsquo;s proof of personhood, already in Valiron&rsquo;s stack.
+              The browser generates the proof locally from a one-time credential, so the gateway verifies only the
+              predicate and gets a fresh unlinkable pseudonym for each presentation.
             </p>
           </div>
           {st && (
@@ -73,6 +73,7 @@ export function ZkPanel() {
                 <SelfTest ok={st.proveVerify} label="prove → verify round-trips" />
                 <SelfTest ok={st.tamperRejected} label="tampered proof rejected" />
                 <SelfTest ok={st.wrongTierRejected} label="under-tier proof rejected" />
+                <SelfTest ok={st.unlinkablePresentations} label="fresh proofs unlink" />
               </div>
             </div>
           )}
@@ -92,7 +93,7 @@ export function ZkPanel() {
               </div>
             </div>
             <button className="btn btn-primary" onClick={generate} disabled={busy} type="button">
-              {busy ? "Proving…" : "Generate ZK proof"}
+              {busy ? "Proving locally…" : "Generate local proof"}
             </button>
           </div>
 
@@ -103,7 +104,9 @@ export function ZkPanel() {
                 <div className="col gap-6 mt-8 mono" style={{ fontSize: 12 }}>
                   <Row k="tier band" v={`≥ ${proof.revealed.tierBand}`} />
                   <Row k="World ID" v={proof.revealed.worldId ? "verified ✓" : "—"} />
-                  <Row k="commitment" v={proof.revealed.commitment} dim />
+                  <Row k="one-time P" v={proof.revealed.commitment} dim />
+                  <Row k="prover" v={proof.localProver ? "browser local" : "server"} />
+                  <Row k="linkability" v={proof.unlinkable ? "fresh pseudonym" : "stable"} />
                 </div>
               </div>
               <div className="panel" style={{ padding: 14, borderColor: "var(--red-line)", background: "var(--red-bg)" }}>
@@ -113,6 +116,7 @@ export function ZkPanel() {
                   <Row k="wallet" v="0x… private" strike />
                   <Row k="exact score" v={String(proof.hidden.exactScore)} strike />
                   <Row k="on-chain rep" v="private" strike />
+                  <Row k="agent secret" v="browser only" strike />
                 </div>
               </div>
             </div>
@@ -120,7 +124,7 @@ export function ZkPanel() {
 
           {proof && (
             <pre className="code mt-12" style={{ margin: 0, fontSize: 10, maxHeight: 70, overflow: "hidden", color: "var(--text-3)" }}>
-              x-trust-proof: {proof.proof.slice(0, 120)}… ({proof.proofBytes} bytes)
+              x-trust-proof: {proof.proof.slice(0, 120)}… ({proof.proofBytes} bytes) · presentation {proof.presentationId.slice(0, 8)}…
             </pre>
           )}
         </div>

@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { derivePresentationKey, presentationId, proveWithCredential } from "@/lib/zk-client";
 import type { AgentPassport } from "@/lib/types";
+import type { TrustCredential } from "@/lib/zk-trust";
 
 export type Decision = {
   id: string;
@@ -90,12 +92,27 @@ export type McpUpstream = {
 };
 export type McpUpstreamsSnapshot = { upstreams: McpUpstream[] };
 
-export type ZkInfo = { issuerPublicKey: string; selfTest: { proveVerify: boolean; tamperRejected: boolean; wrongTierRejected: boolean } };
+export type ZkInfo = {
+  issuerPublicKey: string;
+  selfTest: {
+    proveVerify: boolean;
+    tamperRejected: boolean;
+    wrongTierRejected: boolean;
+    unlinkablePresentations: boolean;
+  };
+};
 export type ZkProofResult = {
-  proof: string; ctx: string;
+  proof: string; ctx: string; presentationId: string; localProver: boolean; unlinkable: boolean;
   revealed: { tierBand: string; worldId: boolean; commitment: string };
   hidden: { agentId: string; wallet: string; exactScore: number; onchainReputation: string };
   proofBytes: number;
+};
+type ZkCredentialResult = {
+  credential: TrustCredential;
+  mode: string;
+  unlinkable: boolean;
+  revealed: ZkProofResult["revealed"];
+  hidden: ZkProofResult["hidden"];
 };
 
 export type OnboardView = {
@@ -400,9 +417,27 @@ export function GatewayProvider({ children }: { children: React.ReactNode }) {
 
   const generateProof = useCallback(async (agentId: string): Promise<ZkProofResult | null> => {
     try {
-      const r = await fetch("/api/zk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId }) });
+      const id = presentationId();
+      const key = await derivePresentationKey(agentId, id);
+      const r = await fetch("/api/zk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, commitment: key.P, presentationId: id }),
+      });
       if (!r.ok) return null;
-      return (await r.json()) as ZkProofResult;
+      const issued = (await r.json()) as ZkCredentialResult;
+      const ctx = `client-${Date.now().toString(36)}-${id}`;
+      const { encoded } = await proveWithCredential(key, issued.credential, ctx);
+      return {
+        proof: encoded,
+        ctx,
+        presentationId: id,
+        localProver: issued.mode === "client-side-prover",
+        unlinkable: issued.unlinkable,
+        revealed: issued.revealed,
+        hidden: issued.hidden,
+        proofBytes: encoded.length,
+      };
     } catch {
       return null;
     }

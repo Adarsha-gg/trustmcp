@@ -28,9 +28,9 @@ import type { MoodysTier } from "./types";
  * already sits inside Valiron's trust stack.
  *
  * Honest scope: these are real ZK *primitives* (Schnorr/Fiat-Shamir + signed
- * credentials), not a full zk-SNARK circuit. Pseudonym `P` is stable per agent
- * (linkable); unlinkable presentations (BBS+ / re-randomization) are the next
- * step.
+ * credentials), not a full zk-SNARK circuit. Production-grade unlinkability
+ * would use BBS+ / re-randomization; this demo gets practical unlinkability by
+ * issuing one-time credentials over fresh agent-generated commitments.
  */
 
 // RFC 3526 2048-bit MODP group (id 14) — a safe prime p = 2q + 1.
@@ -136,6 +136,11 @@ export function deriveAgentKey(seed: string): AgentKey {
   return { x: x.toString(16), P: Pp.toString(16) };
 }
 
+/** One-time presentation key: fresh presentation ids make gateway pseudonyms unlinkable. */
+export function derivePresentationKey(agentId: string, presentationId: string): AgentKey {
+  return deriveAgentKey(`${agentId}:${presentationId}`);
+}
+
 function credMessage(P: string, band: MoodysTier, worldId: boolean): string {
   return `${P}|${band}|${worldId ? 1 : 0}`;
 }
@@ -144,6 +149,23 @@ function credMessage(P: string, band: MoodysTier, worldId: boolean): string {
 export function issueCredential(P: string, band: MoodysTier, worldId: boolean): string {
   const sig = edSign(null, Buffer.from(credMessage(P, band, worldId)), issuer().privateKey);
   return sig.toString("base64");
+}
+
+export interface TrustCredential {
+  P: string;
+  band: MoodysTier;
+  worldId: boolean;
+  cred: string;
+  presentationId?: string;
+}
+
+export function issueTrustCredential(
+  P: string,
+  band: MoodysTier,
+  worldId: boolean,
+  presentationId?: string,
+): TrustCredential {
+  return { P, band, worldId, cred: issueCredential(P, band, worldId), presentationId };
 }
 
 // ── Proof generation (agent side) ────────────────────────────────────────────
@@ -164,13 +186,25 @@ export interface TrustProof {
  * the gateway performs is the real, trustless part.
  */
 export function proveTrust(key: AgentKey, band: MoodysTier, worldId: boolean, ctx: string): TrustProof {
+  return proveTrustWithCredential(key, issueTrustCredential(key.P, band, worldId), ctx);
+}
+
+export function proveTrustWithCredential(key: AgentKey, credential: TrustCredential, ctx: string): TrustProof {
+  if (key.P !== credential.P) throw new Error("credential commitment does not match agent key");
   const x = BigInt("0x" + key.x);
-  const cred = issueCredential(key.P, band, worldId);
   const r = randScalar();
   const R = modpow(G, r, P);
   const c = hashToScalar(G.toString(16), key.P, R.toString(16), ctx);
   const s = (r + c * x) % Q;
-  return { P: key.P, band, worldId, cred, R: R.toString(16), s: s.toString(16), ctx };
+  return {
+    P: key.P,
+    band: credential.band,
+    worldId: credential.worldId,
+    cred: credential.cred,
+    R: R.toString(16),
+    s: s.toString(16),
+    ctx,
+  };
 }
 
 // ── Verification (gateway side) ──────────────────────────────────────────────
@@ -250,12 +284,34 @@ export function decodeProof(b64: string): TrustProof | null {
 }
 
 /** Self-test used by a route to prove the crypto round-trips + rejects tampering. */
-export function zkSelfTest(): { proveVerify: boolean; tamperRejected: boolean; wrongTierRejected: boolean } {
+export function zkSelfTest(): {
+  proveVerify: boolean;
+  tamperRejected: boolean;
+  wrongTierRejected: boolean;
+  unlinkablePresentations: boolean;
+} {
   const key = deriveAgentKey("self-test-agent");
   const proof = proveTrust(key, "AA", true, "selftest-ctx");
   const good = verifyTrustProof(proof, 80); // AA ≥ A(80) -> ok
   const tampered = { ...proof, s: ((BigInt("0x" + proof.s) + 1n) % Q).toString(16) };
   const bad = verifyTrustProof(tampered, 80);
   const wrongTier = verifyTrustProof(proof, 95); // AA < AAA(95) -> reject
-  return { proveVerify: good.ok, tamperRejected: !bad.ok, wrongTierRejected: !wrongTier.ok };
+  const p1 = proveTrustWithCredential(
+    derivePresentationKey("self-test-agent", "one"),
+    issueTrustCredential(derivePresentationKey("self-test-agent", "one").P, "AA", true, "one"),
+    "ctx-one",
+  );
+  const p2 = proveTrustWithCredential(
+    derivePresentationKey("self-test-agent", "two"),
+    issueTrustCredential(derivePresentationKey("self-test-agent", "two").P, "AA", true, "two"),
+    "ctx-two",
+  );
+  const v1 = verifyTrustProof(p1, 80);
+  const v2 = verifyTrustProof(p2, 80);
+  return {
+    proveVerify: good.ok,
+    tamperRejected: !bad.ok,
+    wrongTierRejected: !wrongTier.ok,
+    unlinkablePresentations: Boolean(v1.ok && v2.ok && v1.pseudonym !== v2.pseudonym),
+  };
 }

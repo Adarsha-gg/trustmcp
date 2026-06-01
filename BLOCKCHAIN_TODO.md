@@ -29,13 +29,14 @@ return for a real chain call behind a stable interface.
 | 1 | x402 real USDC settlement | **Claude** | ✅ DONE — settles real USDC on Base Sepolia | `src/lib/chain.ts`, `src/lib/x402.ts`, `scripts/x402-*.ts` |
 | 2 | ERC-8004 reputation write-back on-chain | **Codex** + Claude (deploy) | ✅ DONE — live registry `0x0FCf…ED71`, feedback tx confirmed | `src/lib/reputation.ts`, `src/lib/erc8004.ts`, `scripts/reputation-*.ts`, `contracts/TrustMcpReputation.sol`, `scripts/deploy-reputation-registry.ts` |
 | 3 | Audit-log root anchoring on-chain | **Codex** | ✅ DONE — anchors audit root on Base Sepolia | `src/lib/audit.ts`, `src/lib/anchor.ts` (new), `scripts/anchor-*.ts` (new) |
-| 4 | ZK proof: on-chain / client-side verifier (stretch) | _unassigned_ | TODO | `src/lib/zk-trust.ts` |
+| 4 | ZK proof: on-chain / client-side verifier (stretch) | **Codex** | REVIEW — client-side prover + unlinkable presentations built | `src/lib/zk-trust.ts`, `src/lib/zk-client.ts`, `src/app/api/zk/route.ts`, `src/components/zk-panel.tsx` |
 | 5 | UI: surface real tx hashes + Basescan links | **Claude** | ✅ DONE — feed rows + ops panel link to Basescan | `src/components/ui.tsx`, `src/components/ops.tsx` |
 
 ## What is left
 
-1. **Optional Task #4 ZK stretch:** move the ZK prover client-side, add stronger
-   unlinkability, or add an on-chain verifier. Skip this if time is tight.
+1. **Optional Task #4 final step:** add an on-chain verifier only if the demo
+   needs a contract-facing proof story. Client-side proving and unlinkable
+   one-time presentations are built.
 
 ---
 
@@ -84,10 +85,18 @@ never committed. Anchor that root on-chain (cheap, fast win).
   `0xf1d213ff…11865` for `chainHead`
   `f4f3da29…1a2a6e9` via `/api/audit?limit=5&anchor=true`.
 
-### 4. ZK on-chain / client-side verifier — unassigned — STRETCH
+### 4. ZK on-chain / client-side verifier — Codex — REVIEW
 `zk-trust.ts` already does real Schnorr + Ed25519 server-side. Stretch: move the
-prover client-side, or add an on-chain verifier. Lower priority; skip if short on
-time.
+prover client-side, add unlinkable presentations, or add an on-chain verifier.
+- [x] Move proving client-side: `/api/zk` now issues a credential for a
+      caller-generated commitment; the browser generates the Schnorr proof.
+- [x] Add practical unlinkability: each generated proof uses a fresh one-time
+      presentation key, so the gateway sees a different `zk:` pseudonym each
+      time.
+- [ ] On-chain verifier: still optional. Current Ed25519 credential + 2048-bit
+      MODP Schnorr flow is not Solidity-friendly; use a SNARK-friendly circuit
+      or switch to secp256k1/EVM precompile-friendly primitives if this becomes
+      necessary.
 
 ### 5. UI: real tx hashes + Basescan links — Claude — ✅ DONE
 Once #1–#3 land, surface the real `txHash` in the activity log and ops panels as
@@ -104,6 +113,6 @@ clickable Basescan links so the demo visibly shows real on-chain settlement.
 
 ## Suggested parallelization right now
 - **Only remaining blockchain-lane work:** optional #4 ZK stretch.
-- **Recommended ZK order:** client-side prover first, then unlinkable
-  presentations, then an on-chain verifier if the demo needs a contract-facing
-  proof story.
+- **Recommended next ZK step:** skip on-chain verifier for demo unless required;
+  if required, first choose the verifier primitive/circuit instead of porting
+  the current Node-oriented proof directly to Solidity.
