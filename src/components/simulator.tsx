@@ -147,7 +147,7 @@ export function Simulator() {
                 <span className="label" style={{ margin: 0 }}>Target endpoint</span>
                 <span className="mono dimmer" style={{ fontSize: 11 }}>min score · price</span>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 {targets.map((t) => {
                   const key = t.kind + ":" + t.id;
                   return (
@@ -230,7 +230,7 @@ function Verdict({ result, gateResp, basePrice }: { result: Decision | null; gat
       : null;
   const accept = challenge?.accepts?.[0];
   return (
-    <div className="fade-in mt-16" style={{ display: "grid", gridTemplateColumns: pay ? "1fr 320px" : "1fr", gap: 14 }}>
+    <div className="fade-in mt-16" style={{ display: "grid", gridTemplateColumns: pay ? "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" : "minmax(0, 1fr)", gap: 14 }}>
       <div style={{ borderRadius: 10, padding: "16px 18px", border: "1px solid " + (ok ? "var(--green-line)" : "var(--red-line)"), background: ok ? "var(--green-bg)" : "var(--red-bg)" }}>
         <div className="between">
           <span className={"verdict " + (ok ? "allow" : "deny")} style={{ fontSize: 15 }}>{ok ? "▸ ALLOWED" : "■ DENIED"}</span>

@@ -20,7 +20,7 @@ export function Header() {
         borderBottom: "1px solid var(--line-soft)",
       }}
     >
-      <div className="shell between" style={{ height: 60 }}>
+      <div className="shell between header-bar">
         <div className="row gap-16">
           <Wordmark />
           <span className="pill hide-sm" style={{ color: mounted && g.connected ? "var(--green)" : "var(--text-3)", borderColor: mounted && g.connected ? "var(--green-line)" : "var(--line)", background: mounted && g.connected ? "var(--green-bg)" : "var(--bg-2)" }}>
@@ -73,7 +73,7 @@ export function Hero() {
       <div className="shell hero-grid">
         <div>
           <span className="eyebrow"><span className="dot" /> TRUST · GUARDRAILS · PAYMENTS</span>
-          <h1 style={{ fontSize: 52, marginTop: 18, letterSpacing: "-0.03em" }}>
+          <h1 style={{ fontSize: "clamp(30px, 9vw, 52px)", marginTop: 18, letterSpacing: "-0.03em" }}>
             A gate that decides<br />
             <span style={{ color: "var(--accent)" }}>which agents</span> you can trust.
           </h1>

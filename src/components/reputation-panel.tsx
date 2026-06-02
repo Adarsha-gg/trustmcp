@@ -131,7 +131,7 @@ export function ReputationPanel() {
                 </div>
               )}
               {(snap?.writeback ?? []).map((w) => (
-                <div key={w.id} className="alert-row" style={{ gridTemplateColumns: "auto 1fr auto" }}>
+                <div key={w.id} className="alert-row" style={{ gridTemplateColumns: "auto minmax(0, 1fr) auto" }}>
                   <span className="mono" style={{ fontSize: 10, color: VERDICT_COLOR[w.verdict] }}>{w.verdict}</span>
                   <span className="mono tcell" style={{ fontSize: 11, color: "var(--text-1)" }}>{w.agentId}</span>
                   <span className="mono" style={{ fontSize: 11, color: w.delta >= 0 ? "var(--green)" : "var(--red)" }}>

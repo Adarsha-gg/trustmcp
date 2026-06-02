@@ -106,7 +106,7 @@ export function ApprovalsPanel() {
                 <div className="center dim mono" style={{ height: 120, fontSize: 12 }}>nothing resolved yet</div>
               )}
               {resolved.map((r) => (
-                <div key={r.id} className="alert-row" style={{ gridTemplateColumns: "auto 1fr auto" }}>
+                <div key={r.id} className="alert-row" style={{ gridTemplateColumns: "auto minmax(0, 1fr) auto" }}>
                   <span className="mono" style={{ fontSize: 10, color: r.status === "approved" ? "var(--green)" : "var(--red)" }}>
                     {r.status === "approved" ? "▸ APPROVED" : "■ DENIED"}
                   </span>

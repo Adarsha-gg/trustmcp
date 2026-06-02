@@ -202,14 +202,15 @@ export function Gauntlet() {
           </div>
         </div>
 
-        <div className="stat-grid" style={{ marginTop: 24, gridTemplateColumns: "repeat(4,1fr)" }}>
+        <div className="glt-stat-grid mt-24">
           <div className="stat"><div className="num" style={{ color: "var(--green)" }}>{s.allowed}</div><div className="lbl">Passed</div></div>
           <div className="stat"><div className="num" style={{ color: "var(--red)" }}>{s.blocked}</div><div className="lbl">Denied</div></div>
           <div className="stat"><div className="num" style={{ color: "var(--amber)" }}>{s.paid}</div><div className="lbl">Paid · x402</div></div>
           <div className="stat"><div className="num" style={{ color: "var(--accent-bright)" }}>{money(s.revenue)}</div><div className="lbl">Revenue · USDC</div></div>
         </div>
 
-        <div className="panel glt-lane mt-24">
+        <div className="glt-lanewrap mt-24">
+        <div className="panel glt-lane">
           <div className="glt-band" />
           <div className="glt-tag"><Icon name="lock" size={12} /> SECURITY LAYER</div>
 
@@ -253,6 +254,7 @@ export function Gauntlet() {
               </div>
             );
           })}
+        </div>
         </div>
 
         <div className="row gap-16 wrap glt-legend">
@@ -320,4 +322,12 @@ const GAUNTLET_CSS = `
 .glt-legend{margin-top:16px;font-size:12px;color:var(--text-1);}
 .glt-legend span{display:inline-flex;align-items:center;gap:8px;}
 .glt-legend i{width:9px;height:9px;border-radius:3px;}
+.glt-stat-grid{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));}
+.glt-lanewrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border-radius:var(--radius);}
+@media(max-width:640px){
+  /* keep the pipeline proportions and let the user swipe it horizontally */
+  .glt-lane{min-width:640px;height:380px;}
+  .glt-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .glt-legend{font-size:11px;gap:10px;}
+}
 `;
