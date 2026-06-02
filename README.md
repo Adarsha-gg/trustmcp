@@ -3,7 +3,7 @@
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Adarsha-gg/trustmcp)
 
 ## Judge Path
-
+deployyy
 If you are reviewing this cold, start here:
 
 - [Hackathon pitch](HACKATHON_PITCH.md) — what to say, what to demo, what is real
