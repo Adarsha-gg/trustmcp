@@ -38,9 +38,12 @@ function UpstreamCard({ u }: { u: Upstream }) {
   async function runTest(agent: string) {
     setBusy(agent);
     setTest(null);
-    const resp = await g.gate(agent, "api", u.id);
-    if (resp) setTest({ agent, resp });
-    setBusy(null);
+    try {
+      const resp = await g.gate(agent, "api", u.id);
+      if (resp) setTest({ agent, resp });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -132,10 +135,13 @@ function RegisterForm() {
     if (!valid) return;
     setErr(null);
     setBusy(true);
-    const res = await g.addUpstream({ name: name.trim(), baseUrl: url.trim(), pricePerCall: parseFloat(price) || 0, minScore: Number(minScore) });
-    setBusy(false);
-    if (!res.ok) { setErr(res.error ?? "Failed"); return; }
-    setName(""); setUrl("");
+    try {
+      const res = await g.addUpstream({ name: name.trim(), baseUrl: url.trim(), pricePerCall: parseFloat(price) || 0, minScore: Number(minScore) });
+      if (!res.ok) { setErr(res.error ?? "Failed"); return; }
+      setName(""); setUrl("");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

@@ -230,8 +230,8 @@ export function Gauntlet() {
           })}
 
           <div className={"glt-vault" + (vActive ? " glt-vault-on" : "")} style={{ left: VAULTX + "%" }}>
-            <VaultRobot active={vActive} size={190} />
-            <div className="glt-vlabel">THE VAULT</div>
+            <VaultRobot active={vActive} size={150} />
+            <div className="glt-vlabel">PROTECTED TOOL</div>
           </div>
 
           {bots.current.map((b) => {
@@ -242,8 +242,12 @@ export function Gauntlet() {
             if (b.dying && b.kind === "quarantine") inner = "glt-quar";
             if (b.dying && (b.kind === "sandbox" || b.kind === "payment" || b.kind === "approval")) inner = "glt-eject";
             if (b.kind === "exit") inner = "glt-exit";
+            // a passing agent converges onto the safe's center (it "runs the tool")
+            const vaulting = b.kind === "vault" || b.kind === "exit" || b.gotPrize;
             return (
-              <div key={b.uid} className="glt-bot" style={{ left: b.x + "%", top: `calc(30% + ${b.row}px)` }}>
+              <div key={b.uid} className="glt-bot" style={{ left: b.x + "%", top: vaulting ? "50%" : `calc(30% + ${b.row}px)`, transition: "top .55s var(--ease)" }}>
+                {(b.kind === "pass" || b.kind === "vault") && <div className="glt-ring" style={{ ["--rc" as string]: KIND_COLOR[b.kind] }} />}
+                {b.dying && <div className="glt-ring glt-ring-hit" style={{ ["--rc" as string]: KIND_COLOR[b.kind] || "var(--red)" }} />}
                 <div className={"glt-bi " + inner}>
                   {b.gotPrize && <div className="glt-prize"><PrizeCore size={32} /></div>}
                   <Bot tint={b.tint} glitch={b.glitch} size={46} />
@@ -273,22 +277,25 @@ export function Gauntlet() {
 
 const GAUNTLET_CSS = `
 .glt-lane{position:relative;height:440px;overflow:hidden;background:var(--bg-1);}
-.glt-band{position:absolute;top:9%;bottom:9%;left:9%;width:76%;border-radius:var(--radius-lg);background:oklch(1 0 0 / .5);border:1px solid var(--line-soft);box-shadow:inset 0 1px 30px oklch(0.72 0.14 45 / .04);}
-.glt-band::before,.glt-band::after{content:"";position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent-line),transparent);}
+.glt-band{position:absolute;top:9%;bottom:9%;left:9%;width:76%;border-radius:var(--radius-lg);background:oklch(1 0 0 / .4);border:1px solid var(--line-soft);}
+.glt-band::before,.glt-band::after{content:"";position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--line-soft),transparent);}
 .glt-band::before{top:-1px;}.glt-band::after{bottom:-1px;}
-.glt-tag{position:absolute;top:calc(9% - 13px);left:46%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:4px 14px;background:var(--bg-1);border:1px solid var(--accent-line);border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--accent);z-index:5;box-shadow:var(--shadow-1);}
-.glt-gate{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22px;}
-.glt-beam{position:absolute;top:9%;bottom:9%;left:50%;width:2px;transform:translateX(-50%);background:linear-gradient(180deg,transparent,var(--line) 16%,var(--line) 84%,transparent);transition:all .3s var(--ease);}
+.glt-tag{position:absolute;top:calc(9% - 12px);left:9%;transform:translateX(10px);display:flex;align-items:center;gap:7px;padding:3px 12px;background:var(--bg-1);border:1px solid var(--line-soft);border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--text-3);z-index:5;box-shadow:var(--shadow-1);}
+.glt-gate{position:absolute;top:0;bottom:0;width:0;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:14px;}
+.glt-beam{position:absolute;top:9%;bottom:9%;left:50%;width:1px;transform:translateX(-50%);background:linear-gradient(180deg,transparent,var(--line-soft) 16%,var(--line-soft) 84%,transparent);transition:all .3s var(--ease);}
 .glt-cap{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--bg-1);border:1px solid var(--line);font-family:var(--mono);font-size:11px;font-weight:600;color:var(--text-3);box-shadow:var(--shadow-1);position:relative;}
 .glt-icon{margin-top:14px;width:46px;height:46px;border-radius:var(--radius-sm);display:grid;place-items:center;color:var(--text-1);background:var(--bg-1);border:1px solid var(--line-soft);box-shadow:var(--shadow-1);transition:all .3s var(--ease);position:relative;}
 .glt-label{margin-top:11px;font-size:13.5px;font-weight:600;color:var(--text);letter-spacing:-.02em;white-space:nowrap;}
 .glt-q{margin-top:2px;font-family:var(--mono);font-size:10.5px;color:var(--text-2);white-space:nowrap;}
 .glt-ghover .glt-icon{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);transform:scale(1.05);}
-.glt-flare .glt-icon{border-color:var(--gc);color:#fff;background:var(--gc);box-shadow:0 4px 16px color-mix(in oklab,var(--gc) 45%,transparent);transform:scale(1.1);}
-.glt-flare .glt-beam{background:linear-gradient(180deg,transparent,var(--gc) 16%,var(--gc) 84%,transparent);width:3px;}
+.glt-flare .glt-icon{border-color:var(--gc);color:#fff;background:var(--gc);box-shadow:0 2px 8px color-mix(in oklab,var(--gc) 26%,transparent);transform:scale(1.05);}
+.glt-flare .glt-beam{background:linear-gradient(180deg,transparent,var(--gc) 16%,var(--gc) 84%,transparent);width:2px;}
 .glt-flare .glt-cap{border-color:var(--gc);}
-.glt-flare::after{content:"";position:absolute;top:34%;left:50%;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--gc);animation:gltShock .7s var(--ease) forwards;pointer-events:none;}
-@keyframes gltShock{0%{width:30px;height:30px;opacity:.7;}100%{width:170px;height:170px;opacity:0;}}
+/* scan / impact ring — centered on the bot, not the gate */
+.glt-ring{position:absolute;top:50%;left:50%;width:46px;height:46px;border-radius:50%;border:2px solid var(--rc);transform:translate(-50%,-50%);pointer-events:none;z-index:7;animation:gltScanRing 1.1s var(--ease) infinite;}
+.glt-ring-hit{animation:gltHitRing .6s var(--ease) forwards;}
+@keyframes gltScanRing{0%{width:40px;height:40px;opacity:.45;}100%{width:74px;height:74px;opacity:0;}}
+@keyframes gltHitRing{0%{width:34px;height:34px;opacity:.8;}100%{width:118px;height:118px;opacity:0;}}
 .glt-vault{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:6;display:flex;flex-direction:column;align-items:center;}
 .glt-vlabel{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.16em;color:var(--accent-dim);margin-top:2px;}
 .glt-vault-on .glt-vlabel{color:var(--green);}

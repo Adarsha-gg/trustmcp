@@ -8,8 +8,9 @@ function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      className="btn btn-ghost btn-sm"
+      className="btn btn-quiet btn-sm"
       type="button"
+      style={{ flex: "none", padding: "4px 10px", fontSize: 11, whiteSpace: "nowrap" }}
       onClick={() => {
         navigator.clipboard?.writeText(text).then(() => {
           setDone(true);
@@ -17,7 +18,7 @@ function CopyBtn({ text }: { text: string }) {
         });
       }}
     >
-      {done ? "✓ copied" : "copy"}
+      {done ? "✓ Copied" : "Copy"}
     </button>
   );
 }

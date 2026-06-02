@@ -77,31 +77,43 @@ export function Bot({ tint = "green", size = 58, glitch = false, blink = true }:
   );
 }
 
-export function VaultRobot({ active = false, size = 200 }: { active?: boolean; size?: number }) {
-  const c = active ? "#2f9e63" : "#e0683a";
+export function VaultRobot({ active = false, size = 150 }: { active?: boolean; size?: number }) {
+  // The protected tool/API behind the gauntlet, drawn as a clean safe door.
+  // Neutral when idle; glows green with an open-check when a trusted agent gets through.
+  const line = active ? "#2f9e63" : "#cbbfb2";
+  const dial = active ? "#2f9e63" : "#a99f93";
+  const glow = active
+    ? "drop-shadow(0 10px 26px rgba(47,158,99,0.26))"
+    : "drop-shadow(0 8px 18px rgba(70,45,25,0.10))";
   return (
-    <svg width={size} height={size} viewBox="0 0 240 240" fill="none" style={{ filter: "drop-shadow(0 12px 30px rgba(70,45,25,0.18))", transition: "filter .5s var(--ease)" }}>
-      <defs>
-        <radialGradient id="gltVaultIris" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#fff" /><stop offset="0.5" stopColor={c} /><stop offset="1" stopColor="#2a2622" /></radialGradient>
-        <linearGradient id="gltVaultPanel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#403a34" /><stop offset="1" stopColor="#2a2521" /></linearGradient>
-      </defs>
-      <path d="M120 14 L206 64 L206 176 L120 226 L34 176 L34 64 Z" fill="url(#gltVaultPanel)" stroke={c} strokeWidth="2.5" />
-      <path d="M120 30 L192 72 L192 168 L120 210 L48 168 L48 72 Z" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="1.5" />
-      <g fill={c}>
-        <rect x="78" y="70" width="22" height="9" rx="4.5"><animate attributeName="opacity" values="1;0.55;1" dur="2.4s" repeatCount="indefinite" /></rect>
-        <rect x="140" y="70" width="22" height="9" rx="4.5"><animate attributeName="opacity" values="1;0.55;1" dur="2.4s" repeatCount="indefinite" /></rect>
-      </g>
-      <circle cx="120" cy="138" r="46" fill="#211d1a" stroke={c} strokeWidth="2.5" />
-      <g stroke={c} strokeWidth="2" opacity={active ? 0.95 : 0.5}>
-        {[0,60,120,180,240,300].map((a) => {
-          const x1 = 120 + 30*Math.cos(a*Math.PI/180), y1 = 138 + 30*Math.sin(a*Math.PI/180);
-          const x2 = 120 + 44*Math.cos(a*Math.PI/180), y2 = 138 + 44*Math.sin(a*Math.PI/180);
+    <svg width={size} height={size} viewBox="0 0 120 120" fill="none"
+      style={{ filter: glow, transition: "filter .5s var(--ease)" }}>
+      {/* safe body */}
+      <rect x="18" y="12" width="84" height="96" rx="16" fill="#ffffff" stroke={line} strokeWidth="2.5"
+        style={{ transition: "stroke .45s var(--ease)" }} />
+      <rect x="26" y="20" width="68" height="80" rx="10" fill="none" stroke="rgba(60,40,20,0.06)" strokeWidth="1.5" />
+      {/* dial */}
+      <circle cx="60" cy="60" r="27" fill="#faf7f3" stroke={dial} strokeWidth="2.5"
+        style={{ transition: "stroke .45s var(--ease)" }} />
+      <circle cx="60" cy="60" r="17" fill="none" stroke={dial} strokeWidth="1.5" opacity="0.45" />
+      {/* handle spokes */}
+      <g stroke={dial} strokeWidth="2.5" strokeLinecap="round" style={{ transition: "stroke .45s var(--ease)" }}>
+        {[45, 135, 225, 315].map((a) => {
+          const r1 = 18, r2 = 34;
+          const x1 = 60 + r1 * Math.cos((a * Math.PI) / 180), y1 = 60 + r1 * Math.sin((a * Math.PI) / 180);
+          const x2 = 60 + r2 * Math.cos((a * Math.PI) / 180), y2 = 60 + r2 * Math.sin((a * Math.PI) / 180);
           return <line key={a} x1={x1} y1={y1} x2={x2} y2={y2} />;
         })}
       </g>
-      <circle cx="120" cy="138" r={active ? 26 : 18} fill="url(#gltVaultIris)" style={{ transition: "r .45s var(--ease)" }}><animate attributeName="opacity" values="0.9;1;0.9" dur="1.8s" repeatCount="indefinite" /></circle>
-      <circle cx="120" cy="138" r="8" fill="#fff" opacity={active ? 1 : 0.6} />
-      <rect x="70" y="206" width="100" height="10" rx="5" fill="#2a2521" stroke={c} strokeWidth="1.5" />
+      {/* center: keyhole when idle, check when a trusted agent gets through */}
+      {active ? (
+        <path d="M52 60 l5.5 5.5 L70 53" fill="none" stroke="#2f9e63" strokeWidth="3.2"
+          strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <circle cx="60" cy="60" r="4.5" fill={dial} opacity="0.85" />
+      )}
+      {/* base */}
+      <rect x="40" y="106" width="40" height="6" rx="3" fill="#f0ece6" stroke={line} strokeWidth="1.5" />
     </svg>
   );
 }

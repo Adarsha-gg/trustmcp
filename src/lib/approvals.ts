@@ -119,6 +119,7 @@ export function requireApproval(
       status: "pending",
     };
     s.byKey.set(key, req);
+    s.order = s.order.filter((k) => k !== key); // drop any stale position so a key is never listed twice
     s.order.unshift(key);
     if (s.order.length > 60) {
       const drop = s.order.splice(60);
@@ -158,7 +159,9 @@ export interface ApprovalsSnapshot {
 
 export function approvalsSnapshot(): ApprovalsSnapshot {
   const s = store();
-  const all = s.order.map((k) => s.byKey.get(k)).filter(Boolean) as ApprovalRequest[];
+  const seen = new Set<string>();
+  const all = (s.order.map((k) => s.byKey.get(k)).filter(Boolean) as ApprovalRequest[])
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
   return {
     pending: all.filter((r) => r.status === "pending").slice(0, 20),
     resolved: all.filter((r) => r.status !== "pending").slice(0, 20),

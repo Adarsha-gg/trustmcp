@@ -5,6 +5,7 @@ import { useGateway, type Decision, type GateResponse } from "./store";
 import { BLOCK_LABELS } from "@/lib/block-labels";
 import { tierFromScore } from "@/lib/tiers";
 import { RiskDot, RoutePill, TierBadge, fmt, shortHash } from "./ui";
+import { Icon } from "./gauntlet-sprites";
 
 const PIPE_STEPS = [
   { n: "01", name: "Identity", desc: "who is this agent?" },
@@ -63,7 +64,7 @@ export function Simulator() {
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => () => clearTimers(), []);
 
-  function reset() { setResult(null); setGateResp(null); setPhase(-1); clearTimers(); }
+  function reset() { setResult(null); setGateResp(null); setPhase(-1); setRunning(false); clearTimers(); }
 
   async function fire() {
     if (!target) return;
@@ -173,7 +174,7 @@ export function Simulator() {
                   <span style={{ color: "var(--text)" }}>{target?.name}</span>
                 </div>
                 <button className="btn btn-primary" onClick={fire} disabled={running || !target}>
-                  {running ? "Gating…" : "▸ Send request"}
+                  {running ? "Gating…" : <><Icon name="play" size={11} style={{ marginRight: 5 }} />Send request</>}
                 </button>
               </div>
             </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useGateway } from "./store";
 import { CountUp, FeedRow } from "./ui";
+import { Icon } from "./gauntlet-sprites";
 
 type Filter = "all" | "allow" | "deny" | "paid";
 
@@ -40,7 +41,7 @@ export function Activity() {
               Every allow / deny / paid decision, streamed in real time. The dashboard is the proof — the integration is one line.
             </p>
             <button className="btn btn-primary" onClick={runDemo} disabled={demoBusy}>
-              {demoBusy ? "Running…" : "▸ Run sample traffic"}
+              {demoBusy ? "Running…" : <><Icon name="play" size={12} style={{ marginRight: 6 }} />Run sample traffic</>}
             </button>
           </div>
         </div>
@@ -66,7 +67,7 @@ export function Activity() {
                 ))}
               </div>
               <button className="btn btn-quiet btn-sm" onClick={() => g.setStreaming(!g.streaming)}>
-                {g.streaming ? "⏸ Pause" : "▸ Resume"}
+                <Icon name={g.streaming ? "pause" : "play"} size={11} style={{ marginRight: 5 }} />{g.streaming ? "Pause" : "Resume"}
               </button>
             </div>
           </div>

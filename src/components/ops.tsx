@@ -2,6 +2,7 @@
 
 import { useGateway, type IncidentMode } from "./store";
 import { TxLink } from "./ui";
+import { Icon } from "./gauntlet-sprites";
 
 const INCIDENT_OPTS: { id: IncidentMode; label: string; desc: string }[] = [
   { id: "normal", label: "Normal", desc: "Full pipeline — trust, guardrails, x402, execute." },
@@ -86,7 +87,7 @@ export function OpsPanel() {
               disabled={g.attackBusy}
               type="button"
             >
-              {g.attackBusy ? "Attack wave running…" : "▸ Launch attack wave"}
+              {g.attackBusy ? "Attack wave running…" : <><Icon name="bug" size={12} style={{ marginRight: 6 }} />Launch attack wave</>}
             </button>
             {g.lastAttack && (
               <p className="mono mt-12" style={{ fontSize: 12, color: "var(--text-1)" }}>

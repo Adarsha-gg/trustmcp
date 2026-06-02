@@ -85,7 +85,9 @@ export function ApprovalsPanel() {
                   </div>
                   <span className="mono dim" style={{ fontSize: 11 }}>{r.agentId}</span>
                   <span style={{ fontSize: 12, color: "var(--amber)" }}>{r.reason}</span>
-                  <span className="code" style={{ fontSize: 10.5, padding: "6px 8px", margin: 0 }}>{r.argsPreview}</span>
+                  {r.argsPreview && r.argsPreview.trim() !== "{}" && r.argsPreview.trim() !== "" && (
+                    <span className="code" style={{ fontSize: 10.5, padding: "6px 8px", margin: 0 }}>{r.argsPreview}</span>
+                  )}
                   <div className="row gap-8" style={{ marginTop: 2 }}>
                     <button className="btn btn-primary btn-sm" onClick={() => g.resolveApproval(r.id, true)} type="button">Approve</button>
                     <button className="btn btn-ghost btn-sm" onClick={() => g.resolveApproval(r.id, false)} type="button"

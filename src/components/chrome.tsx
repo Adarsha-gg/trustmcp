@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useGateway, type Mode } from "./store";
+import { useGateway } from "./store";
 import { CopyBtn, FeedRow, TierBadge, Wordmark, highlightJson } from "./ui";
+import { Icon } from "./gauntlet-sprites";
 
 const DEPLOY_URL = "https://vercel.com/new/clone?repository-url=https://github.com/Adarsha-gg/trustmcp";
 
@@ -23,9 +24,6 @@ export function Header() {
       <div className="shell between header-bar">
         <div className="row gap-16">
           <Wordmark />
-          <span className="pill hide-sm" style={{ color: mounted && g.connected ? "var(--green)" : "var(--text-3)", borderColor: mounted && g.connected ? "var(--green-line)" : "var(--line)", background: mounted && g.connected ? "var(--green-bg)" : "var(--bg-2)" }}>
-            <span className="live-dot" style={{ width: 6, height: 6, background: mounted && g.connected ? "var(--green)" : "var(--text-3)" }} /> {mounted ? (g.connected ? "GATEWAY LIVE" : "CONNECTING") : "GATEWAY"}
-          </span>
           {mounted && g.incident !== "normal" && (
             <span className="pill hide-sm" style={{ color: g.incident === "fail_closed" ? "var(--red)" : "var(--amber)", borderColor: g.incident === "fail_closed" ? "var(--red-line)" : "var(--amber-line)", background: g.incident === "fail_closed" ? "var(--red-bg)" : "var(--amber-bg)" }}>
               {g.incident === "fail_closed" ? "KILL SWITCH" : "READ ONLY"}
@@ -33,19 +31,7 @@ export function Header() {
           )}
         </div>
         <div className="row gap-12">
-          <div className="seg" title="Demo runs anywhere: real Valiron API, strict, or offline mock">
-            {(["auto", "live", "mock"] as Mode[]).map((m) => (
-              <button key={m} className={mounted && g.mode === m ? "active" : ""} onClick={() => g.setMode(m)}>{m}</button>
-            ))}
-          </div>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#cli">CLI</a>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#onboard">Onboard</a>
-          <a className="btn btn-ghost btn-sm hide-md" href="#zk">ZK Proofs</a>
-          <a className="btn btn-ghost btn-sm hide-md" href="#guardrails">Guardrails</a>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#approvals">Approvals</a>
-          <a className="btn btn-ghost btn-sm hide-sm" href="#reputation">Write-back</a>
-          <a className="btn btn-ghost btn-sm hide-md" href="#shield">Poison Shield</a>
-          <a className="btn btn-ghost btn-sm hide-md" href="#byo">BYO API</a>
+          <a className="btn btn-ghost btn-sm hide-sm" href="#sim">Live demo</a>
           <a className="btn btn-primary btn-sm" href={DEPLOY_URL} target="_blank" rel="noreferrer">Deploy gateway</a>
         </div>
       </div>
@@ -85,7 +71,7 @@ export function Hero() {
           </p>
 
           <div className="row gap-10 wrap mt-24">
-            <a className="btn btn-primary" href="#sim">▸ Run the live demo</a>
+            <a className="btn btn-primary" href="#sim"><Icon name="play" size={12} style={{ marginRight: 6 }} />Run the live demo</a>
             <a className="btn btn-ghost" href="#byo">Register an API</a>
           </div>
 
