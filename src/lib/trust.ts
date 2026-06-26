@@ -1,6 +1,10 @@
-import { ValironSDK } from "@valiron/sdk";
-import type { SupportedChain } from "@valiron/sdk";
 import { getChain, getMode } from "./config";
+import {
+  readAgentReputation,
+  scoreReputation,
+  toAgentId,
+  type AgentReputation,
+} from "./erc8004-read";
 import type {
   AgentPassport,
   MoodysTier,
@@ -12,26 +16,15 @@ import type {
 /**
  * Trust layer for the TrustMCP gateway.
  *
- * It calls the real Valiron SDK to score incoming agents, but falls back to a
- * deterministic local profile registry when the API is unreachable or when
- * mode=mock. This keeps the live demo bulletproof on stage while still
- * exercising the real `@valiron/sdk` when a network + real agent IDs exist.
+ * Reads the agent's ERC-8004 on-chain reputation directly (see erc8004-read.ts)
+ * and scores it in-house — no third-party trust SDK. Falls back to a
+ * deterministic local profile registry when the agent id isn't an ERC-8004 token
+ * id, when the registries are unreachable, or when mode=mock. This keeps the
+ * live demo bulletproof on stage while exercising the real registries whenever a
+ * network + real numeric agent ids exist.
+ *
+ * (Replaces the former @valiron/sdk dependency. The reputation graph is ours now.)
  */
-
-let sdk: ValironSDK | null = null;
-let sdkChain: string | null = null;
-function getSdk(): ValironSDK {
-  const chain = getChain();
-  if (!sdk || sdkChain !== chain) {
-    sdk = new ValironSDK({
-      chain: chain as SupportedChain,
-      timeout: 4000,
-      telemetry: { enabled: false },
-    });
-    sdkChain = chain;
-  }
-  return sdk;
-}
 
 function tierFromScore(score: number): MoodysTier {
   if (score >= 95) return "AAA";
@@ -60,7 +53,7 @@ function routeFromScore(score: number): RouteDecision {
 
 /**
  * Seeded profiles used for the offline fallback + the canned demo agents.
- * Real agent IDs (e.g. ERC-8004 numeric ids) hit the live API first.
+ * Real ERC-8004 numeric agent ids hit the live registries first.
  */
 const MOCK_PROFILES: Record<string, number> = {
   "aaa-trusted-agent": 96,
@@ -113,6 +106,45 @@ function mockProfile(agentId: string): TrustResult {
   };
 }
 
+/** Build a live TrustResult from on-chain reputation. */
+function trustFromReputation(
+  agentId: string,
+  rep: AgentReputation,
+  minScore: number,
+): TrustResult {
+  // No on-chain feedback yet -> treat as first-seen, hold in sandbox.
+  if (!rep.hasOnchain) {
+    return {
+      agentId,
+      allow: false,
+      score: 0,
+      tier: "C",
+      riskLevel: "RED",
+      route: "sandbox",
+      reasons: [`Agent #${rep.agentId} has no ERC-8004 feedback yet — sandbox`],
+      source: "live",
+      pending: true,
+    };
+  }
+  const score = scoreReputation(rep);
+  return {
+    agentId,
+    allow: score >= minScore,
+    score,
+    tier: tierFromScore(score),
+    riskLevel: riskFromScore(score),
+    route: routeFromScore(score),
+    reasons:
+      score >= minScore
+        ? [
+            `ERC-8004 score ${score} (${tierFromScore(score)}) ≥ ${minScore} — ` +
+              `${rep.feedbackCount} feedback from ${rep.uniqueClients} clients`,
+          ]
+        : [`ERC-8004 score ${score} (${tierFromScore(score)}) < ${minScore}`],
+    source: "live",
+  };
+}
+
 export async function evaluateAgent(
   agentId: string,
   opts: { minScore?: number } = {},
@@ -125,20 +157,30 @@ export async function evaluateAgent(
     return { ...m, allow: m.score >= minScore && !m.pending };
   }
 
+  const id = toAgentId(agentId);
+  if (id === null) {
+    // Not an ERC-8004 numeric id — can't read on-chain. Fall back to local
+    // profile (auto), or fail-closed in strict live mode.
+    if (mode === "live") {
+      return {
+        agentId,
+        allow: false,
+        score: 0,
+        tier: "C",
+        riskLevel: "RED",
+        route: "sandbox_only",
+        reasons: ["No ERC-8004 agent id — fail-closed deny (strict live mode)"],
+        source: "live",
+      };
+    }
+    const m = mockProfile(agentId);
+    return { ...m, allow: m.score >= minScore && !m.pending };
+  }
+
   try {
-    const gate = await getSdk().gate(agentId, { minScore });
-    return {
-      agentId,
-      allow: gate.allow,
-      score: gate.score,
-      tier: gate.tier as MoodysTier,
-      riskLevel: gate.riskLevel as RiskLevel,
-      route: gate.route as RouteDecision,
-      reasons: gate.allow
-        ? [`Valiron score ${gate.score} (${gate.tier}) ≥ ${minScore}`]
-        : [`Valiron score ${gate.score} (${gate.tier}) < ${minScore}`],
-      source: "live",
-    };
+    const rep = await readAgentReputation(id);
+    const t = trustFromReputation(agentId, rep, minScore);
+    return { ...t, allow: t.score >= minScore && !t.pending };
   } catch {
     if (mode === "live") {
       // No silent fallback in strict live mode — surface a fail-closed deny.
@@ -160,45 +202,38 @@ export async function evaluateAgent(
 
 /**
  * Full trust "passport" for an agent — the richer profile behind the gate
- * decision. Uses the real `getAgentProfile()` (on-chain identity, ERC-8004
- * reputation, behavioral tier, World ID, Icebreaker) when live, else a
- * synthesized mock so the inspector always renders.
+ * decision. Uses the real ERC-8004 registries (identity wallet + reputation
+ * summary) when live, else a synthesized mock so the inspector always renders.
  */
 export async function inspectAgent(agentId: string): Promise<AgentPassport> {
   const mode = getMode();
+  const id = mode !== "mock" ? toAgentId(agentId) : null;
 
-  if (mode !== "mock") {
+  if (id !== null) {
     try {
-      const p = await getSdk().getAgentProfile(agentId);
-      const onchain = p.onchainReputation;
-      const local = p.localReputation;
-      const score = local?.score ?? onchain?.averageScore ?? 0;
+      const rep = await readAgentReputation(id);
+      const score = rep.hasOnchain ? scoreReputation(rep) : 0;
       return {
         agentId,
         source: "live",
-        name: p.identity?.name ?? null,
-        wallet: p.identity?.wallet ?? null,
-        chain: p.chain?.network ?? getChain(),
-        score: Math.round(score),
-        tier: (local?.tier ?? tierFromScore(score)) as MoodysTier,
-        riskLevel: (local?.riskLevel ?? riskFromScore(score)) as RiskLevel,
-        route: (p.routing?.finalRoute ?? routeFromScore(score)) as RouteDecision,
-        reasons: p.routing?.reasons ?? [],
+        name: `agent #${rep.agentId}`,
+        wallet: rep.wallet,
+        chain: getChain(),
+        score,
+        tier: tierFromScore(score),
+        riskLevel: riskFromScore(score),
+        route: routeFromScore(score),
+        reasons: rep.hasOnchain
+          ? [`${rep.feedbackCount} ERC-8004 feedback from ${rep.uniqueClients} clients`]
+          : ["No ERC-8004 feedback yet"],
         signals: {
           onchain: {
-            present: !!onchain && onchain.totalFeedback > 0,
-            feedbackCount: onchain?.totalFeedback ?? 0,
-            averageScore: Math.round(onchain?.averageScore ?? 0),
+            present: rep.hasOnchain,
+            feedbackCount: rep.feedbackCount,
+            averageScore: Math.round(rep.averageScore ?? 0),
           },
-          sandbox: {
-            present: !!local?.exists,
-            tier: (local?.tier as MoodysTier) ?? null,
-            graduated: local?.graduated ?? null,
-          },
-          worldId: {
-            verified: !!p.worldId?.verified,
-            level: p.worldId?.verificationLevel ?? null,
-          },
+          sandbox: { present: false, tier: null, graduated: null },
+          worldId: { verified: false, level: null },
           icebreaker: { present: false, handles: [] },
         },
       };
@@ -225,7 +260,7 @@ function mockPassport(agentId: string, unreachable: boolean): AgentPassport {
     riskLevel: t.riskLevel,
     route: t.route,
     reasons: unreachable
-      ? ["Live API unreachable — showing synthesized profile"]
+      ? ["Live registries unreachable — showing synthesized profile"]
       : t.reasons,
     signals: {
       onchain: {
